@@ -64,7 +64,7 @@ select pg_temp.check(pg_temp.echoue($$insert into factures_clients (pv_id,objet,
 select pg_temp.check(pg_temp.echoue($$insert into factures_clients (pv_id,objet,echeance) values ((select id from pv_execution where objet='Tranchées 2 km'),'Mauvais type',current_date)$$), 'un PV prestataire ne sert pas à une facture client');
 insert into factures_fournisseurs (fournisseur,numero,objet,montant_ht,pv_id) values ('Sous-traitant génie civil','ST-9','Tranchées 2 km',2400000,(select id from pv_execution where objet='Tranchées 2 km'));
 select pg_temp.check((select chantier_id = '10000000-0000-0000-0000-000000000001' from factures_fournisseurs where numero='ST-9'), 'la facture prestataire est imputée au projet du PV');
-insert into factures_fournisseurs (fournisseur,numero,objet,montant_ht,bon_commande_id) values ('Autre fournisseur','AF-1','Câble',1300000,(select id from bons_commande where statut='Validé'));
+insert into factures_fournisseurs (fournisseur,numero,objet,montant_ht,bon_commande_id) values ('Autre fournisseur','AF-1','Câble',1300000,(select id from bons_commande where fournisseur='Distributeur solaire'));
 select pg_temp.check((select chantier_id = '10000000-0000-0000-0000-000000000002' from factures_fournisseurs where numero='AF-1'), 'la facture liée à un bon de commande est imputée à son projet');
 commit;
 \echo 'Tous les tests des proformas et PV passent.'

@@ -9,37 +9,49 @@ import { tauxDuPays } from "@/lib/parametres";
 type Etat = { ok?: string; erreur?: string } | null;
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
-export async function demanderAchat(_: Etat, f: FormData): Promise<Etat> {
-  await exigerDroit("da.demander");
-  const supabase = await supabaseServeur();
-  const estime = Number(txt(f, "montant_estime"));
-  const { data, error } = await supabase.from("demandes_achat").insert({
-    chantier_id: txt(f, "chantier_id") === "FG" ? null : txt(f, "chantier_id"), objet: txt(f, "objet"), details: txt(f, "details") || null,
-    montant_estime: estime > 0 ? estime : null, besoin_le: txt(f, "besoin_le") || null,
-  }).select("numero").single();
-  if (error) return { erreur: "La demande n'a pas été enregistrée : " + error.message };
-  await journaliser(`a initié la demande d'achat ${data.numero} « ${txt(f, "objet")} »`);
-  revalidatePath("/achats");
-  return { ok: `Demande ${data.numero} envoyée au RAF.` };
+function lireLignes(f: FormData) {
+  try {
+    const l = JSON.parse(txt(f, "lignes") || "[]");
+    return Array.isArray(l) && l.length ? (l as Record<string, unknown>[]) : null;
+  } catch { return null; }
 }
 
-export async function initierBonCommande(_: Etat, f: FormData): Promise<Etat> {
-  await exigerDroit("bc.initier");
+export async function creerDemandeAchat(_: Etat, f: FormData): Promise<Etat> {
+  await exigerDroit("da.demander");
+  const lignes = lireLignes(f);
+  if (!lignes) return { erreur: "Ajoutez au moins une ligne d'article." };
   const supabase = await supabaseServeur();
-  const ht = Number(txt(f, "montant_ht"));
-  const { data, error } = await supabase.rpc("initier_bon_commande", {
-    p_demande: txt(f, "demande_id"), p_fournisseur: txt(f, "fournisseur"), p_montant_ht: ht,
-    p_taux_tva: txt(f, "taux_tva") === "0" ? 0 : (await tauxDuPays()).tva, p_livraison: txt(f, "livraison_le") || null,
-    p_imputation: txt(f, "imputation") || null,
+  const { data, error } = await supabase.rpc("creer_demande_achat", {
+    p_objet: txt(f, "objet") || null, p_imputation: txt(f, "imputation") || null, p_lignes: lignes,
+    p_details: txt(f, "details") || null, p_besoin_le: txt(f, "besoin_le") || null, p_fournisseur: txt(f, "fournisseur") || null,
   });
   if (error) return { erreur: error.message };
-  await journaliser(`a initié le bon de commande ${data} (${fcfa(ht)} FCFA HT) pour la demande ${txt(f, "numero")}`);
+  await journaliser(`a initié la demande d'achat ${data} (${lignes.length} ligne(s))`);
   revalidatePath("/achats");
-  return { ok: `Bon de commande ${data} envoyé au DO pour validation.` };
+  return { ok: `Demande ${data} soumise au RAF et au DO.` };
+}
+
+export async function commanderDemandes(_: Etat, f: FormData): Promise<Etat> {
+  await exigerDroit("bc.valider");
+  const demandes = f.getAll("demandes").map(String).filter(Boolean);
+  if (!demandes.length) return { erreur: "Cochez au moins une demande d'achat." };
+  const lignes = lireLignes(f);
+  if (!lignes) return { erreur: "Le bon de commande doit avoir au moins une ligne." };
+  const supabase = await supabaseServeur();
+  const { data, error } = await supabase.rpc("commander_demandes", {
+    p_demandes: demandes, p_fournisseur: txt(f, "fournisseur"), p_lignes: lignes,
+    p_taux_tva: txt(f, "taux_tva") === "0" ? 0 : (await tauxDuPays()).tva,
+    p_livraison: txt(f, "livraison_le") || null, p_objet: txt(f, "objet") || null,
+  });
+  if (error) return { erreur: error.message };
+  const ht = lignes.reduce((a, l) => a + Math.round(Number(l.quantite) * Number(l.prix_unitaire_ht)), 0);
+  await journaliser(`a validé en bon de commande ${data} (${fcfa(ht)} FCFA HT, ${txt(f, "fournisseur")}) les demandes ${txt(f, "numeros")}`);
+  revalidatePath("/achats");
+  return { ok: `Bon de commande ${data} validé pour ${demandes.length} demande(s). Les demandeurs sont prévenus.` };
 }
 
 export async function rejeterDemande(_: Etat, f: FormData): Promise<Etat> {
-  await exigerDroit("bc.initier");
+  await exigerDroit("bc.valider");
   const supabase = await supabaseServeur();
   const { error } = await supabase.rpc("rejeter_demande_achat", { p_id: txt(f, "id"), p_motif: txt(f, "motif") });
   if (error) return { erreur: error.message };
@@ -56,5 +68,5 @@ export async function deciderBonCommande(_: Etat, f: FormData): Promise<Etat> {
   if (error) return { erreur: error.message };
   await journaliser(`a ${accepte ? "validé" : "rejeté"} le bon de commande ${txt(f, "numero")}`);
   revalidatePath("/achats");
-  return { ok: accepte ? "Bon de commande validé." : "Bon de commande rejeté : la demande retourne au RAF." };
+  return { ok: accepte ? "Bon de commande validé." : "Bon de commande rejeté : l'initiateur est prévenu." };
 }

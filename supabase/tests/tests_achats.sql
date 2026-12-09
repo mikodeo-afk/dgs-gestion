@@ -1,4 +1,6 @@
--- Tests du circuit des achats : RLA → RAF → DO.
+-- Tests du circuit des achats : RLA, chef de projet (PM) ou RT initient une demande multi-lignes →
+-- le RAF ou le DO regroupe une ou plusieurs demandes et les valide en un bon de commande.
+-- (Lancé après tests_rt.sql : le RT 30 existe.)
 \pset tuples_only on
 \pset format unaligned
 \set ON_ERROR_STOP 1
@@ -7,70 +9,104 @@ begin if not cond then raise exception 'ÉCHEC : %', msg; end if; raise notice '
 create or replace function pg_temp.echoue(sql text) returns boolean language plpgsql as $$
 begin execute sql; return false; exception when others then return true; end $$;
 
--- 1. Le RLA initie une demande pour un projet.
+-- PDG 01, DO 02, RAF 03, CP 06 (chef de TEL-001, pas d'ENR-001), tech 10, RLA 21, RT 30.
+-- Chantiers : TEL-001 = 10000000-…-001, ENR-001 = 10000000-…-002.
+
+-- 1. Le RLA initie une demande à plusieurs lignes.
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000021';
-insert into demandes_achat (chantier_id,objet,details,montant_estime) values ('10000000-0000-0000-0000-000000000002','Câble solaire 6 mm²','500 m',1500000);
-select pg_temp.check((select numero from demandes_achat) = 'DA-' || to_char(current_date,'YYYY') || '-001', 'le RLA initie une demande d''achat numérotée');
-select pg_temp.check(pg_temp.echoue($$select initier_bon_commande((select id from demandes_achat limit 1),'X',1000)$$), 'le RLA n''initie pas de bon de commande');
+select pg_temp.check(creer_demande_achat('Matériel solaire Kalaban', '10000000-0000-0000-0000-000000000002',
+  '[{"designation":"Câble solaire 6 mm²","quantite":500,"unite":"m","prix_estime_ht":2000},
+    {"designation":"Connecteurs MC4","quantite":40,"unite":"u"}]'::jsonb, null, current_date + 7, 'Distributeur solaire')
+  = 'DA-' || to_char(current_date,'YYYY') || '-001', 'le RLA initie une demande d''achat numérotée');
+select pg_temp.check((select count(*) from lignes_demande_achat) = 2, 'la demande a deux lignes d''articles');
+select pg_temp.check((select montant_estime = 1000000 and statut = 'Soumise' and fournisseur_suggere = 'Distributeur solaire' from demandes_achat), 'le coût estimé est la somme des lignes chiffrées');
+select pg_temp.check(pg_temp.echoue($$select creer_demande_achat('Vide','FG','[]'::jsonb)$$), 'une demande sans ligne est refusée');
+select pg_temp.check(pg_temp.echoue($$select commander_demandes(array[(select id from demandes_achat limit 1)], 'X')$$), 'le RLA ne valide pas de bon de commande');
+select pg_temp.check(pg_temp.echoue($$insert into lignes_demande_achat (demande_id, designation, quantite) values ((select id from demandes_achat limit 1),'Ajout',1)$$),
+  'on n''ajoute pas de ligne en écrivant dans la table');
 commit;
 
--- Les autres postes n'initient pas de demande d'achat.
-begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
-select pg_temp.check(pg_temp.echoue($$insert into demandes_achat (chantier_id,objet) values ('10000000-0000-0000-0000-000000000002','Test')$$), 'le RAF n''initie pas de demande d''achat');
+-- 2. Le chef de projet initie pour son projet seulement.
+begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000006';
+select pg_temp.check(creer_demande_achat(null, '10000000-0000-0000-0000-000000000001',
+  '[{"designation":"Câble fibre 12 FO","quantite":1000,"unite":"m","prix_estime_ht":350},{"designation":"Boîtier FAT","quantite":10,"unite":"u","prix_estime_ht":25000}]'::jsonb) like 'DA-%',
+  'le chef de projet initie une demande pour son projet');
+select pg_temp.check((select objet from demandes_achat where objet like 'Câble fibre%') = 'Câble fibre 12 FO et 1 autre(s) article(s)', 'sans objet, la demande est nommée d''après ses lignes');
+select pg_temp.check(pg_temp.echoue($$select creer_demande_achat('X','10000000-0000-0000-0000-000000000002','[{"designation":"A","quantite":1}]'::jsonb)$$), 'le chef de projet n''initie pas hors de son périmètre');
+select pg_temp.check(pg_temp.echoue($$select creer_demande_achat('X','FG','[{"designation":"A","quantite":1}]'::jsonb)$$), 'le chef de projet n''impute pas aux frais généraux');
+select pg_temp.check((select count(*) from demandes_achat) = 1, 'le chef de projet ne voit que les demandes de ses projets');
 commit;
+
+-- 3. Le RT initie une demande sur ENR-001 et une en frais généraux.
+begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000030';
+select creer_demande_achat('Panneaux', '10000000-0000-0000-0000-000000000002', '[{"designation":"Panneau 450 Wc","quantite":4,"unite":"u","prix_estime_ht":75000}]'::jsonb);
+select creer_demande_achat('EPI équipes', 'FG', '[{"designation":"Casques","quantite":20,"unite":"u"},{"designation":"Gants","quantite":20,"unite":"paire"}]'::jsonb);
+select pg_temp.check((select count(*) from demandes_achat where demandeur_id = auth.uid()) = 2, 'le RT initie des demandes, y compris en frais généraux');
+commit;
+
+-- 4. Les autres postes n'initient pas.
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000010';
-select pg_temp.check(pg_temp.echoue($$insert into demandes_achat (chantier_id,objet) values ('10000000-0000-0000-0000-000000000002','Test')$$), 'un technicien n''initie pas de demande d''achat');
-select pg_temp.check((select count(*) from demandes_achat) = 0, 'un technicien ne voit pas les demandes d''achat');
+select pg_temp.check(pg_temp.echoue($$select creer_demande_achat('X','10000000-0000-0000-0000-000000000001','[{"designation":"A","quantite":1}]'::jsonb)$$), 'un technicien n''initie pas de demande d''achat');
 commit;
 
--- 2. Le RAF étudie et initie le bon de commande.
+-- 5. Le RAF regroupe deux demandes du même projet en un bon de commande validé.
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
-select pg_temp.check(initier_bon_commande((select id from demandes_achat limit 1),'Distributeur solaire',1400000,18,current_date+7) like 'BC-%', 'le RAF initie le bon de commande');
-select pg_temp.check((select statut from demandes_achat) = 'Commandée', 'la demande passe à « Commandée »');
-select pg_temp.check((select montant_tva = 252000 and montant_ttc = 1652000 from bons_commande), 'le bon de commande affiche HT, TVA et TTC');
-select pg_temp.check(pg_temp.echoue($$select decider_bon_commande((select id from bons_commande limit 1), true)$$), 'le RAF ne valide pas le bon de commande');
-select pg_temp.check(pg_temp.echoue($$update bons_commande set statut='Validé'$$) or (select statut from bons_commande) = 'À valider', 'on ne valide pas un bon en modifiant la table');
+select pg_temp.check((select count(*) from demandes_achat where statut = 'Soumise') = 4 and (select count(*) from lignes_demande_achat) = 7, 'le RAF voit toutes les demandes et leurs lignes');
+select pg_temp.check(pg_temp.echoue($$select commander_demandes(array[(select id from demandes_achat where objet='Panneaux'),(select id from demandes_achat where objet='EPI équipes')], 'X',
+  '[{"designation":"A","quantite":1,"prix_unitaire_ht":10}]'::jsonb)$$), 'on ne regroupe pas des demandes d''imputations différentes');
+select pg_temp.check(pg_temp.echoue($$select commander_demandes(array[(select id from demandes_achat where objet='Matériel solaire Kalaban')], 'X')$$),
+  'sans prix pour chaque ligne, le bon est refusé');
+select pg_temp.check(commander_demandes(array[(select id from demandes_achat where objet='Matériel solaire Kalaban'),(select id from demandes_achat where objet='Panneaux')],
+  'Distributeur solaire',
+  '[{"designation":"Câble solaire 6 mm²","quantite":500,"unite":"m","prix_unitaire_ht":1900},{"designation":"Connecteurs MC4","quantite":40,"unite":"u","prix_unitaire_ht":5000},
+    {"designation":"Panneau 450 Wc","quantite":4,"unite":"u","prix_unitaire_ht":75000}]'::jsonb, 18, current_date + 10) = 'BC-' || to_char(current_date,'YYYY') || '-001',
+  'le RAF valide deux demandes en un seul bon de commande');
+select pg_temp.check((select statut = 'Validé' and valide_par = auth.uid() and montant_ht = 1450000 and montant_ttc = 1711000 and chantier_id = '10000000-0000-0000-0000-000000000002'
+                      from bons_commande), 'le bon naît validé, au projet des demandes, avec HT, TVA et TTC');
+select pg_temp.check((select count(*) from lignes_bon_commande) = 3, 'le bon reprend toutes les lignes');
+select pg_temp.check((select count(*) from demandes_achat where statut = 'Commandée' and bon_commande_id is not null) = 2, 'les deux demandes passent à « Commandée » et pointent vers le bon');
+select pg_temp.check(pg_temp.echoue($$select commander_demandes(array[(select id from demandes_achat where objet='Panneaux')], 'X', '[{"designation":"A","quantite":1,"prix_unitaire_ht":10}]'::jsonb)$$),
+  'une demande déjà commandée ne l''est pas deux fois');
 commit;
 
--- 3. Seul le DO valide.
+-- Le demandeur voit le bon qui regroupe sa demande.
+begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000021';
+select pg_temp.check((select count(*) from bons_commande) = 1 and (select count(*) from lignes_bon_commande) = 3, 'le RLA voit le bon de commande de sa demande');
+commit;
+
+-- 6. Le DO valide une demande seule avec ses prix estimés ; il rejette l'autre.
+begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
+select commander_demandes(array[(select id from demandes_achat where objet like 'Câble fibre%')], 'Fibre Pro');
+select pg_temp.check((select montant_ht = 600000 and demande_id is not null and valide_par = auth.uid() from bons_commande where fournisseur = 'Fibre Pro'), 'le DO valide une demande avec ses prix estimés');
+select pg_temp.check(pg_temp.echoue($$select rejeter_demande_achat((select id from demandes_achat where objet='EPI équipes'), '')$$), 'un rejet sans motif est refusé');
+select rejeter_demande_achat((select id from demandes_achat where objet='EPI équipes'), 'Stock suffisant');
+select pg_temp.check((select statut from demandes_achat where objet='EPI équipes') = 'Rejetée', 'le DO rejette une demande avec motif');
+commit;
+
+-- 7. Le PDG ne valide pas par défaut ; personne ne valide sa propre demande.
+begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000030';
+select creer_demande_achat('Ramettes', 'FG', '[{"designation":"Ramette A4","quantite":10,"prix_estime_ht":3500}]'::jsonb);
+commit;
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-select pg_temp.check(pg_temp.echoue($$select decider_bon_commande((select id from bons_commande limit 1), true)$$), 'le PDG ne valide pas les bons de commande par défaut');
-select pg_temp.check((select count(*) from bons_commande) = 1, 'le PDG voit les bons de commande');
+select pg_temp.check(pg_temp.echoue($$select commander_demandes(array[(select id from demandes_achat where objet='Ramettes')], 'Librairie')$$), 'le PDG ne valide pas les demandes par défaut');
 commit;
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-select pg_temp.check(pg_temp.echoue($$select decider_bon_commande((select id from bons_commande limit 1), false)$$), 'un rejet sans motif est refusé');
-select decider_bon_commande((select id from bons_commande limit 1), false, 'Demander un 2e devis');
-select pg_temp.check((select statut from demandes_achat) = 'Soumise', 'un bon rejeté renvoie la demande au RAF');
+insert into droits_personne (profil_id, cle, accorde) values ('00000000-0000-0000-0000-000000000003','da.demander',true);
 commit;
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
-select initier_bon_commande((select id from demandes_achat limit 1),'Autre fournisseur',1300000);
+select creer_demande_achat('Toner', 'FG', '[{"designation":"Toner","quantite":2,"prix_estime_ht":40000}]'::jsonb);
+select pg_temp.check(pg_temp.echoue($$select commander_demandes(array[(select id from demandes_achat where objet='Toner')], 'Librairie')$$), 'personne ne valide sa propre demande');
+select pg_temp.check(pg_temp.echoue($$select commander_demandes(array[(select id from demandes_achat where objet='Toner'),(select id from demandes_achat where objet='Ramettes')], 'Librairie')$$),
+  'ni dans un regroupement');
+select commander_demandes(array[(select id from demandes_achat where objet='Ramettes')], 'Librairie', null, 0);
+select pg_temp.check((select montant_ttc = 35000 and chantier_id is null from bons_commande where fournisseur = 'Librairie'), 'bon en frais généraux, TVA exonérée');
 commit;
-begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-select decider_bon_commande((select id from bons_commande where statut='À valider'), true);
-select pg_temp.check((select count(*) from bons_commande where statut='Validé' and valide_par='00000000-0000-0000-0000-000000000002') = 1, 'le DO valide le bon de commande');
-commit;
+delete from droits_personne where cle = 'da.demander';
 
--- Le DO peut déléguer la validation à quelqu'un.
+-- Le DO peut accorder la validation à quelqu'un d'autre.
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 insert into droits_personne (profil_id, cle, accorde) values ('00000000-0000-0000-0000-000000000006','bc.valider',true);
 commit;
-select pg_temp.check(a_droit('bc.valider','00000000-0000-0000-0000-000000000006'), 'le DO peut accorder la validation des bons de commande');
+select pg_temp.check(a_droit('bc.valider','00000000-0000-0000-0000-000000000006'), 'le DO peut accorder la validation des demandes d''achat');
 delete from droits_personne where cle = 'bc.valider';
-
--- Frais généraux : le RLA demande un achat hors projet, le RAF le commande, la facture reste en frais généraux.
-begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000021';
-insert into demandes_achat (objet, montant_estime) values ('Ramettes de papier', 60000);
-select pg_temp.check((select chantier_id is null from demandes_achat where objet = 'Ramettes de papier'), 'le RLA impute une demande d''achat aux frais généraux');
-commit;
-begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
-select initier_bon_commande((select id from demandes_achat where objet = 'Ramettes de papier'), 'Librairie', 50000);
-select pg_temp.check((select chantier_id is null from bons_commande where objet = 'Ramettes de papier'), 'le bon de commande reste en frais généraux');
-commit;
-begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000021';
-insert into demandes_achat (chantier_id, objet) values ('10000000-0000-0000-0000-000000000002', 'Imprimante');
-commit;
-begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
-select initier_bon_commande((select id from demandes_achat where objet = 'Imprimante'), 'Librairie', 150000, 18, null, 'FG');
-select pg_temp.check((select chantier_id is null from bons_commande where objet = 'Imprimante'), 'le RAF impute le bon de commande aux frais généraux');
-commit;
 \echo 'Tous les tests des achats passent.'

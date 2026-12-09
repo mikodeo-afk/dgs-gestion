@@ -50,23 +50,23 @@ select marquer_notifications_lues();
 select pg_temp.check(notifications_non_lues() = 0, 'tout marquer comme lu remet le compteur à zéro');
 commit;
 
--- 5. Achats : demande → RAF ; bon de commande → DO (pas le PDG par défaut).
+-- 5. Achats : le RLA initie une demande → RAF et DO notifiés (pas le PDG par défaut) ; le RAF la
+--    valide en bon de commande → le demandeur est prévenu.
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000021';
-insert into demandes_achat (chantier_id, objet, montant_estime) values (null, 'Notif : rames de papier', 300000);
+select creer_demande_achat('Notif : rames de papier', 'FG',
+  '[{"designation":"Rame A4","quantite":50,"unite":"u","prix_estime_ht":3500},{"designation":"Classeurs","quantite":20,"unite":"u","prix_estime_ht":3750}]'::jsonb);
 commit;
-select pg_temp.check(pg_temp.ouverte('03', 'demande_achat', 'Demande d''achat à étudier%rames%'), 'demande d''achat : le RAF est notifié');
+select pg_temp.check(pg_temp.ouverte('02', 'demande_achat', 'Demande d''achat à valider%rames%'), 'demande d''achat : le DO est notifié');
+select pg_temp.check(pg_temp.ouverte('03', 'demande_achat', 'Demande d''achat à valider%rames%'), 'demande d''achat : le RAF est notifié');
+select pg_temp.check(not pg_temp.ouverte('01', 'demande_achat', 'Demande d''achat à valider%rames%'), 'demande d''achat : le PDG (sans le droit) n''est pas notifié');
+select pg_temp.check(not pg_temp.ouverte('21', 'demande_achat', 'Demande d''achat à valider%rames%'), 'demande d''achat : le demandeur n''est pas notifié');
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
-select initier_bon_commande((select id from demandes_achat where objet = 'Notif : rames de papier'), 'Papeterie du Fleuve', 250000);
+select commander_demandes(array[(select id from demandes_achat where objet = 'Notif : rames de papier')], 'Papeterie du Fleuve');
 commit;
-select pg_temp.check(not pg_temp.ouverte('03', 'demande_achat', 'Demande d''achat à étudier%rames%'), 'bon initié : la demande sort du compteur du RAF');
-select pg_temp.check(pg_temp.ouverte('02', 'bon_commande', 'Bon de commande à valider%rames%'), 'bon de commande : le DO est notifié');
-select pg_temp.check(not pg_temp.ouverte('01', 'bon_commande', 'Bon de commande à valider%rames%'), 'bon de commande : le PDG (sans le droit) n''est pas notifié');
-begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-select decider_bon_commande((select b.id from bons_commande b join demandes_achat d on d.id = b.demande_id where d.objet = 'Notif : rames de papier'), true);
-commit;
-select pg_temp.check(not pg_temp.ouverte('02', 'bon_commande', 'Bon de commande à valider%rames%'), 'bon validé : sort du compteur du DO');
-select pg_temp.check(exists (select 1 from notifications where destinataire_id = '00000000-0000-0000-0000-000000000021' and titre like 'Votre achat est commandé%'),
-                     'le demandeur de l''achat est prévenu de la commande');
+select pg_temp.check(not pg_temp.ouverte('02', 'demande_achat', 'Demande d''achat à valider%rames%') and not pg_temp.ouverte('03', 'demande_achat', 'Demande d''achat à valider%rames%'),
+                     'demande validée par le RAF : sort du compteur du RAF et du DO');
+select pg_temp.check(exists (select 1 from notifications where destinataire_id = '00000000-0000-0000-0000-000000000021' and titre like '%validée en bon de commande%'
+                     and message like '%Papeterie du Fleuve%'), 'le demandeur est prévenu que sa demande est commandée');
 
 -- 6. Proforma : le DG et le DO ; après le visa du DG, seul le DO a encore à viser.
 begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000030';
