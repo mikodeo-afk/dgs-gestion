@@ -51,7 +51,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <FondPhotos variante="app" />
-      {!s.profil.signature_chemin && <DemandeSignature profilId={s.profil.id} nom={s.profil.nom} obligatoire />}
+      {/* null = colonne présente mais pas de signature ; absente si le SQL 25 n'est pas encore exécuté */}
+      {s.profil.signature_chemin === null && <DemandeSignature profilId={s.profil.id} nom={s.profil.nom} obligatoire />}
       <header className="top">
         <div className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
