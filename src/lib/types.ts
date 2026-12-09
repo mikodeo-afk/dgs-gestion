@@ -35,6 +35,9 @@ export type Profil = {
   pays: string;
   acces_groupe: boolean;
   pays_actif: string | null;
+  /** Fichier de la signature dans le stockage « signatures » (null : à demander). */
+  signature_chemin?: string | null;
+  signature_le?: string | null;
 };
 
 export type Pays = { code: string; nom: string; ville: string | null; devise: string };

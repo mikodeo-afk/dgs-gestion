@@ -1,4 +1,6 @@
 import BoutonPosition from "@/components/BoutonPosition";
+import Visa from "@/components/Visa";
+import { signaturesDe } from "@/lib/signatures";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigerSession } from "@/lib/session";
@@ -50,6 +52,7 @@ export default async function FicheChantier({ params }: { params: Promise<{ id: 
   const totPrevu = lignes.reduce((t, l) => t + Number(l.montant_ht), 0);
   const totExec = lignes.reduce((t, l) => t + Math.round((execute.get(l.id) ?? 0) * Number(l.prix_unitaire_ht)), 0);
   const noms = new Map((profils ?? []).map((p) => [p.id, p.nom]));
+  const sig = await signaturesDe([ch.valide_par]);
   const auj = aujourdhui();
   const progression = Number(((av ?? []) as { chantier_id: string; avancement: number }[]).find((a) => a.chantier_id === id)?.avancement ?? 0);
   const peutTaches = s.peut("tache.creer") && (s.global || ch.chef_projet_id === s.profil.id);
@@ -77,7 +80,7 @@ export default async function FicheChantier({ params }: { params: Promise<{ id: 
               le DG ou le DO (autre que celui qui a créé le chantier) doit valider l&apos;ouverture. D&apos;ici là, ni PV, ni demande d&apos;achat, ni dépense sur ce chantier.
             </p>
           ) : (
-            <p className="note">Ouvert{ch.ouverture ? ` : ${ch.ouverture.toLowerCase()}` : ""}{ch.valide_par ? ` (${noms.get(ch.valide_par) ?? ""}, le ${dateFr(ch.valide_le)})` : ""}.</p>
+            <p className="note">Ouvert{ch.ouverture ? ` : ${ch.ouverture.toLowerCase()}` : ""}{ch.valide_par ? ` (${noms.get(ch.valide_par) ?? ""}, le ${dateFr(ch.valide_le)})` : ""}.<Visa compact url={sig(ch.valide_par)} nom={ch.valide_par ? noms.get(ch.valide_par) : null} /></p>
           )}
           <Justificatifs objet="bc_client" objetId={ch.id} numero={ch.code} pays={ch.pays} fichiers={(bcDocs ?? []) as Fichier[]}
             peutDeposer={s.peut("chantier.creer")} page={`/chantiers/${ch.id}`} />

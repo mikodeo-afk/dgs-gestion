@@ -1,3 +1,5 @@
+import Visa from "@/components/Visa";
+import { signaturesDe } from "@/lib/signatures";
 import { redirect } from "next/navigation";
 import Justificatifs from "@/components/Justificatifs";
 import { documentsPar } from "@/lib/justificatifs";
@@ -21,6 +23,7 @@ export default async function Soumissions() {
     supabase.from("profils").select("id,nom"),
   ]);
   const noms = new Map((profils ?? []).map((p) => [p.id, p.nom]));
+  const sig = await signaturesDe((data ?? []).flatMap((f) => [f.visa_dg_par, f.visa_do_par]));
   const docsPf = await documentsPar("proforma");
   const liste = data ?? [];
   const monVisa = (f: (typeof liste)[number]) =>
@@ -58,8 +61,8 @@ export default async function Soumissions() {
                   <td className="num">{fcfa(f.montant_ht)}</td>
                   <td className="num">{fcfa(f.montant_tva)}</td>
                   <td className="num"><b>{fcfa(f.montant_ttc)}</b></td>
-                  <td>{f.visa_dg_par ? <Pastille texte={`Visé ${dateFr(f.visa_dg_le.slice(0, 10))}`} ton="ok" /> : <span className="note">en attente</span>}</td>
-                  <td>{f.visa_do_par ? <Pastille texte={`Visé ${dateFr(f.visa_do_le.slice(0, 10))}`} ton="ok" /> : <span className="note">en attente</span>}</td>
+                  <td>{f.visa_dg_par ? <><Pastille texte={`Visé ${dateFr(f.visa_dg_le.slice(0, 10))}`} ton="ok" /><Visa compact url={sig(f.visa_dg_par)} nom={noms.get(f.visa_dg_par)} /></> : <span className="note">en attente</span>}</td>
+                  <td>{f.visa_do_par ? <><Pastille texte={`Visé ${dateFr(f.visa_do_le.slice(0, 10))}`} ton="ok" /><Visa compact url={sig(f.visa_do_par)} nom={noms.get(f.visa_do_par)} /></> : <span className="note">en attente</span>}</td>
                   <td><Pastille texte={f.statut} ton={TON[f.statut]} />{f.motif_rejet && <><br /><span className="note">{f.motif_rejet}</span></>}</td>
                   <td>{f.statut !== "À viser" && f.statut !== "Rejetée" && <Justificatifs compact objet="proforma" objetId={f.id} numero={f.numero} pays={s.pays.code} fichiers={docsPf(f.id)} peutDeposer={s.peut("pf.initier") || s.peut("pf.valider")} page="/soumissions" />}</td>
                   <td style={{ whiteSpace: "nowrap" }}>

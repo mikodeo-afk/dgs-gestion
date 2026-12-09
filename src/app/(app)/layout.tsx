@@ -4,6 +4,7 @@ import Nav from "./Nav";
 import Installer from "@/components/Installer";
 import FondPhotos from "@/components/FondPhotos";
 import Cloche from "@/components/Cloche";
+import DemandeSignature from "@/components/DemandeSignature";
 import { changerPays } from "./pays-actions";
 import { supabaseServeur } from "@/lib/supabase/server";
 
@@ -50,6 +51,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <FondPhotos variante="app" />
+      {/* null = colonne présente mais pas de signature ; absente si le SQL 25 n'est pas encore exécuté */}
+      {s.profil.signature_chemin === null && <DemandeSignature profilId={s.profil.id} nom={s.profil.nom} obligatoire />}
       <header className="top">
         <div className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}

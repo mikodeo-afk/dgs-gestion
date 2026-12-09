@@ -4,6 +4,8 @@ import { dateFr, fcfa } from "@/lib/format";
 import { ORDRE_POSTES, POSTES, type Poste, type Profil } from "@/lib/types";
 import { Kpi, Pastille } from "@/components/ui";
 import FormEmploye from "./FormEmploye";
+import DemandeSignature from "@/components/DemandeSignature";
+import { signaturesDe } from "@/lib/signatures";
 import { basculerActif, modifierEmploye } from "./actions";
 
 function equipe(id: string, tous: Profil[]) {
@@ -30,6 +32,8 @@ export default async function Personnel() {
   const responsables = tous.filter((p) => p.actif && p.poste !== "tech");
   const postesCreables: Poste[] = ORDRE_POSTES.filter((p) => (p === "pdg" ? s.profil.poste === "pdg" : p === "do" ? gere : true));
   const actifs = tous.filter((p) => p.actif);
+  const maSignature = (await signaturesDe([s.profil.id]))(s.profil.id);
+  const sansSignature = s.global ? actifs.filter((p) => !p.signature_chemin) : [];
 
   return (
     <>
@@ -39,6 +43,14 @@ export default async function Personnel() {
           <p className="sub">{s.global ? `Tout le personnel de DGS ${s.pays.nom}.` : "Vous et votre équipe."}</p>
         </div>
       </div>
+      <section className="panel">
+        <h2>Ma signature</h2>
+        <p className="note">Apposée sur les documents que vous émettez, visez ou validez.</p>
+        <DemandeSignature profilId={s.profil.id} nom={s.profil.nom} actuelle={maSignature} />
+        {sansSignature.length > 0 && (
+          <p className="note">Pas encore de signature ({sansSignature.length}) : {sansSignature.map((p) => p.nom).join(", ")}. Elle leur est demandée à leur prochaine ouverture de l&apos;application.</p>
+        )}
+      </section>
       {voitSal && (
         <div className="kpis">
           <Kpi libelle="Effectif actif" valeur={actifs.length} />
@@ -60,6 +72,7 @@ export default async function Personnel() {
                 <th>Nom</th><th>Poste</th><th>Responsable</th><th>Contrat</th><th className="num">Embauche</th>
                 {voitSal && <th className="num">Salaire FCFA</th>}
                 <th>Compte</th>
+                <th>Signature</th>
                 {edite && <th>Modifier</th>}
               </tr>
             </thead>
@@ -88,6 +101,7 @@ export default async function Personnel() {
                       </form>
                     )}
                   </td>
+                  <td>{p.signature_chemin ? <Pastille texte="Enregistrée" ton="ok" /> : <Pastille texte="À fournir" ton="warn" />}</td>
                   {edite && (
                     <td>
                       <form className="ligne" action={modifierEmploye}>
