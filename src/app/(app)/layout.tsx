@@ -4,6 +4,7 @@ import Nav from "./Nav";
 import Installer from "@/components/Installer";
 import FondPhotos from "@/components/FondPhotos";
 import Cloche from "@/components/Cloche";
+import Recherche from "@/components/Recherche";
 import DemandeSignature from "@/components/DemandeSignature";
 import { changerPays } from "./pays-actions";
 import { supabaseServeur } from "@/lib/supabase/server";
@@ -69,6 +70,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <button className="btn sm" type="submit">Changer de pays</button>
             </form>
           )}
+          <Recherche />
           <Cloche initial={compteur} />
           <span className="moi">
             {s.profil.nom} · {POSTES[s.profil.poste].court}
