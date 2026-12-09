@@ -1,3 +1,5 @@
+import Visa from "@/components/Visa";
+import { signaturesDe } from "@/lib/signatures";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigerSession } from "@/lib/session";
@@ -191,6 +193,7 @@ export default async function Finances({ searchParams }: { searchParams: Promise
       supabase.from("justificatifs").select("objet_id,valide_jusquau").eq("objet", "tiers").in("type_document", ["Attestation de régularité fiscale", "Quitus fiscal"]).gte("valide_jusquau", auj),
     ]);
     const fiscalOk = new Set((fisc ?? []).map((x) => x.objet_id));
+    const sig = await signaturesDe(liste.map((f) => f.valideur_id));
     const docsFf = await documentsPar("facture_fournisseur");
     const { data: bcs } = await supabase.from("bons_commande").select("id,numero,chantier_id,fournisseur,objet").eq("statut", "Validé").order("numero");
     const bonsValides: BcValide[] = (bcs ?? []).map((b) => ({ ...b, code: b.chantier_id ? codes.get(b.chantier_id) ?? "" : "Frais généraux" }));
@@ -229,7 +232,7 @@ export default async function Finances({ searchParams }: { searchParams: Promise
                       <td className="num">{fcfa(f.montant_ttc)}</td>
                       <td className="num">{Number(f.taux_aib) ? <>{fcfa(f.montant_aib)}<br /><span className="note">{Number(f.taux_aib)} %</span></> : "—"}</td>
                       <td className="num"><b>{fcfa(f.net_a_payer)}</b></td>
-                      <td><Pastille texte={f.statut === "Validée" ? "Bon à payer" : f.statut} ton={f.statut === "Payée" || f.statut === "Validée" ? "ok" : f.statut === "Rejetée" || f.statut === "Annulée" ? "bad" : "warn"} /></td>
+                      <td><Pastille texte={f.statut === "Validée" ? "Bon à payer" : f.statut} ton={f.statut === "Payée" || f.statut === "Validée" ? "ok" : f.statut === "Rejetée" || f.statut === "Annulée" ? "bad" : "warn"} />{(f.statut === "Validée" || f.statut === "Payée") && <Visa compact url={sig(f.valideur_id)} />}</td>
                       <td><Justificatifs compact objet="facture_fournisseur" objetId={f.id} numero={f.numero} pays={s.pays.code} fichiers={docsFf(f.id)} peutDeposer={s.peut("ff.enregistrer") && f.statut !== "Annulée"} page="/finances" /></td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         {decide && (
