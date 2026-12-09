@@ -1,3 +1,5 @@
+import Visa from "@/components/Visa";
+import { signaturesDe } from "@/lib/signatures";
 import { exigerSession } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
@@ -19,6 +21,7 @@ export default async function Depenses() {
   ]);
   const S = Number(seuil ?? 2000000);
   const noms = new Map((profils ?? []).map((p) => [p.id, p.nom]));
+  const sig = await signaturesDe((depenses ?? []).map((d) => d.valideur_id));
   const codes = new Map((chantiers ?? []).map((c) => [c.id, c.code]));
   const perim = new Set(((mes ?? []) as unknown as string[]).map((x) => (typeof x === "string" ? x : Object.values(x)[0] as string)));
   const imputables = (chantiers ?? []).filter((c) => s.global || perim.has(c.id));
@@ -56,7 +59,7 @@ export default async function Depenses() {
                     <td>{d.chantier_id ? <span className="code">{codes.get(d.chantier_id)}</span> : <span className="dom">Frais généraux</span>}</td>
                     <td>{noms.get(d.demandeur_id)}</td>
                     <td className="num">{fcfa(m)}</td>
-                    <td><Pastille texte={d.statut} ton={TON[d.statut]} />{d.valideur_id && <><br /><span className="note">par {noms.get(d.valideur_id)}</span></>}</td>
+                    <td><Pastille texte={d.statut} ton={TON[d.statut]} />{d.valideur_id && <><br /><span className="note">par {noms.get(d.valideur_id)}</span><Visa compact url={sig(d.valideur_id)} nom={noms.get(d.valideur_id)} /></>}</td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       {decide && (
                         <span className="statusline">

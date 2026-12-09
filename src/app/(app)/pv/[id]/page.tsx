@@ -7,6 +7,8 @@ import { Kpi, Pastille } from "@/components/ui";
 import { Correction } from "@/components/Correction";
 import Justificatifs, { type Fichier } from "@/components/Justificatifs";
 import { annulerPv } from "../actions";
+import Visa from "@/components/Visa";
+import { signaturesDe } from "@/lib/signatures";
 import { FormQuantites, FormSigner, type LigneLibre, type LigneSaisie } from "./Formulaires";
 
 type Ligne = { id: string; chantier_ligne_id: string | null; bordereau_id: string | null; designation: string; unite: string; quantite: number; prix_unitaire_ht: number; montant_ht: number };
@@ -47,6 +49,10 @@ export default async function FichePv({ params }: { params: Promise<{ id: string
   const libres: LigneLibre[] = lignes.filter((l) => !(l.chantier_ligne_id || l.bordereau_id) || !connues.has(`${l.chantier_ligne_id ?? ""}|${l.bordereau_id ?? ""}`))
     .map((l) => ({ id: l.id, designation: l.designation, unite: l.unite, quantite: Number(l.quantite), prix_unitaire_ht: Number(l.prix_unitaire_ht) }));
   const docs = (fichiers ?? []) as Fichier[];
+  const [sig, { data: auteur }] = await Promise.all([
+    signaturesDe([p.initie_par]),
+    supabase.from("profils").select("nom").eq("id", p.initie_par).maybeSingle(),
+  ]);
   const libelle = p.statut === "Établi" ? "En attente de signature" : p.statut === "Signé" ? "Signé, à facturer" : p.statut;
 
   return (
@@ -64,6 +70,9 @@ export default async function FichePv({ params }: { params: Promise<{ id: string
         <Kpi libelle="Lignes" valeur={lignes.length} />
         {p.avancement != null && <Kpi libelle="Avancement déclaré" valeur={`${p.avancement} %`} />}
         {p.signe_le && <Kpi libelle="Signé le" valeur={<span style={{ fontSize: 17 }}>{dateFr(p.signe_le)}</span>} />}
+      </div>
+      <div className="visas" style={{ justifyContent: "flex-start", marginTop: 0 }}>
+        <Visa titre="Établi pour DGS par" url={sig(p.initie_par)} nom={auteur?.nom} date={dateFr(p.date_pv)} />
       </div>
       {p.statut === "Annulé" && <p className="erreur">PV annulé le {dateFr(p.annule_le)} : {p.motif_annulation}</p>}
 

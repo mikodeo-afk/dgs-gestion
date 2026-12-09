@@ -5,6 +5,8 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
 import type { Identite } from "@/lib/types";
 import Imprimer from "./Imprimer";
+import Visa from "@/components/Visa";
+import { signaturesDe } from "@/lib/signatures";
 
 export default async function FactureImprimable({ params }: { params: Promise<{ id: string }> }) {
   const s = await exigerSession();
@@ -14,11 +16,13 @@ export default async function FactureImprimable({ params }: { params: Promise<{ 
   const { data: f } = await supabase.from("factures_clients")
     .select("*, pv:pv_execution(numero,tiers,objet,date_pv,avancement), chantier:chantiers(code,nom)").eq("id", id).maybeSingle();
   if (!f) notFound();
-  const [{ data: ident }, { data: avs }, { data: lg }, { data: cli }] = await Promise.all([
+  const [{ data: ident }, { data: avs }, { data: lg }, { data: cli }, sig, { data: emetteur }] = await Promise.all([
     supabase.from("pays").select("*").eq("code", f.pays).maybeSingle(),
     supabase.from("avoirs_clients").select("numero,date_avoir,motif,montant_ht,net_a_payer").eq("facture_id", id).order("numero"),
     f.pv_id ? supabase.from("pv_lignes").select("designation,unite,quantite,prix_unitaire_ht,montant_ht").eq("pv_id", f.pv_id).order("cree_le") : Promise.resolve({ data: [] }),
     f.pv_id ? supabase.from("pv_execution").select("tiers:tiers(nom,ifu,rccm,adresse)").eq("id", f.pv_id).maybeSingle() : Promise.resolve({ data: null }),
+    signaturesDe([f.emise_par]),
+    f.emise_par ? supabase.from("profils").select("nom").eq("id", f.emise_par).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const lignes = (lg ?? []) as { designation: string; unite: string; quantite: number; prix_unitaire_ht: number; montant_ht: number }[];
   const client = (cli as { tiers?: { nom: string; ifu: string | null; rccm: string | null; adresse: string | null } | null } | null)?.tiers ?? null;
@@ -89,6 +93,10 @@ export default async function FactureImprimable({ params }: { params: Promise<{ 
           <p style={{ fontSize: 12.5 }}>Avoirs : {avoirs.map((a) => `${a.numero} du ${dateFr(a.date_avoir)} (${a.motif})`).join(" ; ")}.</p>
         )}
         {f.statut === "Annulée" && <p style={{ fontSize: 12.5 }}>Facture annulée le {dateFr(f.annulee_le)} : {f.motif_annulation}.</p>}
+
+        <div className="visas">
+          <Visa titre={`Pour ${e.raison_sociale ?? "D General Solutions"}`} url={sig(f.emise_par)} nom={(emetteur as { nom: string } | null)?.nom} date={dateFr(f.date_emission)} />
+        </div>
 
         <div className="pied">
           {e.raison_sociale ?? "D General Solutions"}{e.rccm ? ` · RCCM ${e.rccm}` : ""}{e.ifu ? ` · IFU ${e.ifu}` : ""}{e.adresse ? ` · ${e.adresse}` : ""}
