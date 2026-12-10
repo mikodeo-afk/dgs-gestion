@@ -28,7 +28,7 @@ export default async function Achats() {
     supabase.from("chantiers").select("id,code,nom").order("code"),
     supabase.from("profils").select("id,nom"),
     supabase.rpc("mes_chantiers"),
-    saisie ? supabase.from("tiers").select("id,nom").eq("type", "fournisseur").eq("actif", true).order("nom") : vide,
+    saisie ? supabase.from("tiers").select("*").eq("type", "fournisseur").eq("actif", true).order("nom") : vide,
     saisie ? supabase.from("articles").select("id,designation,unite").eq("actif", true).is("client_id", null).order("designation") : vide,
     saisie ? supabase.from("bordereau_prix").select("tiers_id,designation,unite,prix_unitaire_ht").eq("actif", true) : vide,
     tauxDuPays(),
@@ -156,7 +156,7 @@ export default async function Achats() {
                     <td>{b.fournisseur}</td>
                     <td className="num">{fcfa(b.montant_ht)}</td>
                     <td className="num">{fcfa(b.montant_tva)}<br /><span className="note">{Number(b.taux_tva) ? `${Number(b.taux_tva)} %` : "Exonéré"}</span></td>
-                    <td className="num"><b>{fcfa(b.montant_ttc)}</b></td>
+                    <td className="num"><b>{fcfa(b.montant_ttc)}</b>{Number(b.taux_aib) > 0 && <><br /><span className="note">AIB {Number(b.taux_aib)} % : − {fcfa(b.montant_aib)}<br />Net à payer {fcfa(b.net_a_payer)}</span></>}</td>
                     <td>{noms.get(b.initie_par)}</td>
                     <td><Pastille texte={b.statut === "À valider" ? "À valider (RAF ou DO)" : b.statut} ton={TON[b.statut]} />{b.valide_par && <><br /><span className="note">par {noms.get(b.valide_par)}</span></>}{b.motif_rejet && <><br /><span className="note">{b.motif_rejet}</span></>}</td>
                     <td>{(b.statut === "Validé" || docsBc(b.id).length > 0) && <Justificatifs compact objet="bon_commande" objetId={b.id} numero={b.numero} pays={s.pays.code} fichiers={docsBc(b.id)} peutDeposer={deposeBc && b.statut === "Validé"} page="/achats" />}</td>

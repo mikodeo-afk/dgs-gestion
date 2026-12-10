@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { exigerSession } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/server";
+import { tauxDuPays } from "@/lib/parametres";
 import { fcfa } from "@/lib/format";
 import { TYPES_TIERS, VOIT_TIERS, type LigneBordereau, type Tiers } from "@/lib/types";
 import { FormFiche, FormPrix, LignePrix } from "../Formulaires";
@@ -15,6 +16,7 @@ export default async function FicheTiers({ params }: { params: Promise<{ id: str
   if (!VOIT_TIERS.some((d) => s.peut(d))) redirect("/");
   const { id } = await params;
   const supabase = await supabaseServeur();
+  const { aib: aibDefaut } = await tauxDuPays();
   const [{ data }, { data: bp }, { data: docs }] = await Promise.all([
     supabase.from("tiers").select("*").eq("id", id).maybeSingle(),
     supabase.from("bordereau_prix").select("*").eq("tiers_id", id).order("code", { nullsFirst: false }).order("designation"),
@@ -41,7 +43,7 @@ export default async function FicheTiers({ params }: { params: Promise<{ id: str
           <p className="sub">{TYPES_TIERS[t.type]}{t.ifu ? ` · IFU ${t.ifu}` : ""}{t.rccm ? ` · RCCM ${t.rccm}` : ""}</p>
         </div>
       </div>
-      <FormFiche t={t} peut={peut} />
+      <FormFiche t={t} peut={peut} aibDefaut={aibDefaut} />
       <section className="panel">
         <h2>Dossier administratif et fiscal</h2>
         <div className="statusline">
