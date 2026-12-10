@@ -109,4 +109,32 @@ insert into droits_personne (profil_id, cle, accorde) values ('00000000-0000-000
 commit;
 select pg_temp.check(a_droit('bc.valider','00000000-0000-0000-0000-000000000006'), 'le DO peut accorder la validation des demandes d''achat');
 delete from droits_personne where cle = 'bc.valider';
+-- Bon de commande direct (0039) : DG, DO, RAF et RT le créent ; le RAF ou le DO le valide, jamais son créateur.
+select pg_temp.check(a_droit('bc.initier','00000000-0000-0000-0000-000000000001') and a_droit('bc.initier','00000000-0000-0000-0000-000000000030')
+  and a_droit('bc.initier','00000000-0000-0000-0000-000000000003') and a_droit('bc.initier','00000000-0000-0000-0000-000000000002'), 'DG, DO, RAF et RT créent un bon de commande directement');
+select pg_temp.check(not a_droit('bc.initier','00000000-0000-0000-0000-000000000021') and not a_droit('bc.initier','00000000-0000-0000-0000-000000000010'), 'ni le RLA ni le technicien');
+
+-- Régime fiscal du fournisseur (0040) : repris sur le bon de commande.
+insert into tiers (pays, type, nom, assujetti_tva, taux_aib) values
+  ((select pays from profils where id = '00000000-0000-0000-0000-000000000003'), 'fournisseur', 'Quincaillerie du Marché', false, 1),
+  ((select pays from profils where id = '00000000-0000-0000-0000-000000000003'), 'fournisseur', 'Grossiste TVA', true, 0);
+begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000030';
+select creer_bon_commande('quincaillerie du marché ', 'Clous et fil', 'FG', '[{"designation":"Clous","quantite":10,"unite":"kg","prix_unitaire_ht":10000}]'::jsonb, 18);
+select pg_temp.check((select taux_tva = 0 and taux_aib = 1 and montant_ttc = 100000 and montant_aib = 1000 and net_a_payer = 99000 and statut = 'À valider'
+  from bons_commande where objet = 'Clous et fil'), 'fournisseur soumis à l''AIB seulement : TVA 0, AIB 1 % retenu, net à payer');
+select creer_bon_commande('Grossiste TVA', 'Ciment', 'FG', '[{"designation":"Ciment","quantite":10,"unite":"sac","prix_unitaire_ht":5000}]'::jsonb, 18);
+select pg_temp.check((select taux_tva = 18 and taux_aib = 0 and net_a_payer = 59000 from bons_commande where objet = 'Ciment'), 'fournisseur à la TVA : TVA du bon, pas d''AIB');
+select creer_bon_commande('Vendeur sans fiche', 'Divers', 'FG', '[{"designation":"Divers","quantite":1,"prix_unitaire_ht":1000}]'::jsonb, 0);
+select pg_temp.check((select taux_tva = 0 and taux_aib = 0 from bons_commande where objet = 'Divers'), 'fournisseur sans fiche : TVA choisie, pas d''AIB');
+commit;
+begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+select pg_temp.check(pg_temp.echoue($$select decider_bon_commande((select id from bons_commande where objet='Clous et fil'), true)$$), 'le DG ne valide pas les bons de commande');
+commit;
+begin; set local role authenticated; set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000003';
+select decider_bon_commande((select id from bons_commande where objet='Clous et fil'), true);
+select pg_temp.check((select statut = 'Validé' from bons_commande where objet = 'Clous et fil'), 'le RAF valide le bon créé par le RT');
+select creer_bon_commande('Grossiste TVA', 'Urgent RAF', 'FG', '[{"designation":"Sable","quantite":1,"prix_unitaire_ht":1000}]'::jsonb);
+select pg_temp.check(pg_temp.echoue($$select decider_bon_commande((select id from bons_commande where objet='Urgent RAF'), true)$$), 'le RAF ne valide pas son propre bon');
+commit;
+
 \echo 'Tous les tests des achats passent.'

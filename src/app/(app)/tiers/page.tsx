@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigerSession } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/server";
-import { TYPES_TIERS, VOIT_TIERS, type Tiers } from "@/lib/types";
+import { tauxDuPays } from "@/lib/parametres";
+import { TYPES_TIERS, VOIT_TIERS, regimeFiscal, type Tiers } from "@/lib/types";
 import { Pastille } from "@/components/ui";
 import { FormTiers } from "./Formulaires";
 
@@ -13,6 +14,7 @@ export default async function ListeTiers({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const type = (["client", "fournisseur", "prestataire"].includes(sp.type ?? "") ? sp.type : "client") as Tiers["type"];
   const supabase = await supabaseServeur();
+  const { aib: aibDefaut } = await tauxDuPays();
   const [{ data }, { data: bp }, { data: docs }] = await Promise.all([
     supabase.from("tiers").select("*").eq("type", type).order("nom"),
     supabase.from("bordereau_prix").select("tiers_id").eq("actif", true),
@@ -38,7 +40,7 @@ export default async function ListeTiers({ searchParams }: { searchParams: Promi
           <Link key={k} href={`/tiers?type=${k}`} role="tab" aria-selected={k === type} className="tab">{TYPES_TIERS[k]}s</Link>
         ))}
       </div>
-      {s.peut("tiers.gerer") && <FormTiers type={type} />}
+      {s.peut("tiers.gerer") && <FormTiers type={type} aibDefaut={aibDefaut} />}
       <section className="panel">
         <div className="tbl">
           <table>
@@ -46,7 +48,7 @@ export default async function ListeTiers({ searchParams }: { searchParams: Promi
             <tbody>
               {liste.map((t) => (
                 <tr key={t.id}>
-                  <td><Link href={`/tiers/${t.id}`}><b>{t.nom}</b></Link>{t.contact && <><br /><span className="note">{t.contact}</span></>}</td>
+                  <td><Link href={`/tiers/${t.id}`}><b>{t.nom}</b></Link>{t.contact && <><br /><span className="note">{t.contact}</span></>}{type !== "client" && regimeFiscal(t) && <><br /><span className="note">Régime : {regimeFiscal(t)}</span></>}</td>
                   <td className="code">{t.ifu ?? "—"}</td>
                   <td className="code">{t.rccm ?? "—"}</td>
                   <td>{t.telephone ?? "—"}</td>

@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { fcfa } from "@/lib/format";
 import { ajouterFraisGeneral, emettreFacture, enregistrerFactureFournisseur } from "./actions";
 
@@ -13,18 +13,19 @@ function Retour({ etat }: { etat: Etat }) {
   return null;
 }
 
-function ChoixTaxes({ tva, aib, pre }: { tva: number; aib: number[]; pre: string }) {
+function ChoixTaxes({ tva, aib, pre, exonere, tauxAib }: { tva: number; aib: number[]; pre: string; exonere?: boolean; tauxAib?: number }) {
+  const aibs = tauxAib === undefined ? aib : [tauxAib, ...aib];
   return (
     <>
       <label>TVA
-        <select id={`${pre}-tva`} name="taux_tva" defaultValue={String(tva)}>
+        <select id={`${pre}-tva`} name="taux_tva" defaultValue={exonere ? "0" : String(tva)}>
           <option value={String(tva)}>{tva} %</option>
           <option value="0">Exonérée (0 %)</option>
         </select>
       </label>
       <label>AIB (sur le HT)
-        <select id={`${pre}-aib`} name="taux_aib" defaultValue={String(aib[0])}>
-          {Array.from(new Set(aib)).sort((a, b) => a - b).map((t) => <option key={t} value={t}>{t ? `${t} %` : "Non applicable"}</option>)}
+        <select id={`${pre}-aib`} name="taux_aib" defaultValue={String(aibs[0])}>
+          {Array.from(new Set(aibs)).sort((a, b) => a - b).map((t) => <option key={t} value={t}>{t ? `${t} %` : "Non applicable"}</option>)}
         </select>
       </label>
     </>
@@ -47,12 +48,16 @@ export function FormFactureClient({ pvs, tva, aib }: { pvs: PvSigne[]; tva: numb
   );
 }
 
-export function FormFactureFournisseur({ chantiers, pvs, bons, tva, aib, fournisseurs }: { chantiers: Ch[]; pvs: PvSigne[]; bons: BcValide[]; tva: number; aib: number[]; fournisseurs: { id: string; nom: string; type: string }[] }) {
+export function FormFactureFournisseur({ chantiers, pvs, bons, tva, aib, fournisseurs }: { chantiers: Ch[]; pvs: PvSigne[]; bons: BcValide[]; tva: number; aib: number[]; fournisseurs: { id: string; nom: string; type: string; assujetti_tva?: boolean; taux_aib?: number }[] }) {
   const [etat, action, enCours] = useActionState(enregistrerFactureFournisseur, null);
+  // La TVA et l'AIB proposés suivent le régime fiscal coché sur la fiche du fournisseur.
+  const [tiersId, setTiersId] = useState("");
+  const choisi = fournisseurs.find((x) => x.id === tiersId);
+  const regimeConnu = choisi?.assujetti_tva !== undefined;
   return (
     <form className="inline" action={action}>
       <label>Fournisseur ou prestataire
-        <select id="ff-fou" name="tiers_id" required defaultValue="">
+        <select id="ff-fou" name="tiers_id" required value={tiersId} onChange={(e) => setTiersId(e.target.value)}>
           <option value="" disabled>Choisir…</option>
           <optgroup label="Fournisseurs">{fournisseurs.filter((x) => x.type === "fournisseur").map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>
           <optgroup label="Prestataires">{fournisseurs.filter((x) => x.type === "prestataire").map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>
@@ -73,7 +78,8 @@ export function FormFactureFournisseur({ chantiers, pvs, bons, tva, aib, fournis
         <select id="ff-bc" name="bon_commande_id" defaultValue=""><option value="">Aucun</option>{bons.map((b) => <option key={b.id} value={b.id}>{b.numero} · {b.code} · {b.fournisseur}</option>)}</select>
       </label>
       <label>Montant HT (FCFA)<input id="ff-ht" name="montant_ht" type="number" min="1" placeholder="repris du PV s'il y en a un" /></label>
-      <ChoixTaxes tva={tva} aib={aib} pre="ff" />
+      <ChoixTaxes key={tiersId} tva={tva} aib={aib} pre="ff"
+        exonere={regimeConnu ? !choisi!.assujetti_tva : undefined} tauxAib={regimeConnu ? Number(choisi!.taux_aib) : undefined} />
       <label>Échéance<input id="ff-ech" name="echeance" type="date" /></label>
       <button className="btn pri" type="submit" disabled={enCours}>Enregistrer la facture</button>
       <Retour etat={etat} />

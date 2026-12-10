@@ -11,7 +11,7 @@ function Retour({ etat }: { etat: Etat }) {
 }
 
 export type Projet = { id: string; code: string; nom: string };
-export type Fournisseur = { id: string; nom: string };
+export type Fournisseur = { id: string; nom: string; assujetti_tva?: boolean; taux_aib?: number };
 /** Article proposé à la saisie : catalogue du stock ou bordereau des prix d'un fournisseur. */
 export type Suggestion = { designation: string; unite: string | null; pu: number | null; tiers_id: string | null; article_id: string | null };
 export type LigneAchat = { designation: string; unite: string | null; quantite: number; prix: number | null; article_id: string | null };
@@ -26,9 +26,9 @@ const ligneVide = (cle: number): Ligne => ({ cle, designation: "", unite: "", qu
 const UNITES = ["u", "m", "ml", "m²", "m³", "kg", "t", "l", "rouleau", "paire", "carton", "ff"];
 
 /** Tableau de lignes d'articles avec totaux ; les lignes partent dans un champ caché « lignes » (JSON). */
-function Lignes({ pref, initiales, prixRequis, champPrix, libellePrix, suggestions, tiersId, tva }: {
+function Lignes({ pref, initiales, prixRequis, champPrix, libellePrix, suggestions, tiersId, tva, aib = 0 }: {
   pref: string; initiales: LigneAchat[]; prixRequis: boolean; champPrix: "prix_estime_ht" | "prix_unitaire_ht"; libellePrix: string;
-  suggestions: Suggestion[]; tiersId: string; tva: number | null;
+  suggestions: Suggestion[]; tiersId: string; tva: number | null; aib?: number;
 }) {
   const [lignes, setLignes] = useState<Ligne[]>(() => initiales.length
     ? initiales.map((l, i) => ({ cle: i + 1, designation: l.designation, unite: l.unite ?? "", quantite: String(l.quantite), pu: l.prix == null ? "" : String(l.prix), article_id: l.article_id ?? "" }))
@@ -57,6 +57,7 @@ function Lignes({ pref, initiales, prixRequis, champPrix, libellePrix, suggestio
 
   const ht = lignes.reduce((a, l) => a + Math.round(nombre(l.quantite) * nombre(l.pu)), 0);
   const tvaMontant = tva == null ? 0 : Math.round((ht * tva) / 100);
+  const aibMontant = Math.round((ht * aib) / 100);
   const json = JSON.stringify(lignes.filter((l) => l.designation.trim() || l.quantite || l.pu).map((l) => ({
     designation: l.designation.trim(), unite: l.unite.trim() || null, quantite: nombre(l.quantite),
     [champPrix]: l.pu.trim() === "" ? null : nombre(l.pu), article_id: l.article_id || null,
@@ -85,6 +86,10 @@ function Lignes({ pref, initiales, prixRequis, champPrix, libellePrix, suggestio
           {tva != null && <>
             <tr><td colSpan={5} className="num">TVA {tva ? `${tva} %` : "exonérée"}</td><td className="num">{fcfa(tvaMontant)}</td><td></td></tr>
             <tr><td colSpan={5} className="num">Total TTC</td><td className="num"><b>{fcfa(ht + tvaMontant)}</b></td><td></td></tr>
+            {aib > 0 && <>
+              <tr><td colSpan={5} className="num">AIB retenu {aib} % (sur le HT)</td><td className="num">− {fcfa(aibMontant)}</td><td></td></tr>
+              <tr><td colSpan={5} className="num">Net à payer au fournisseur</td><td className="num"><b>{fcfa(ht + tvaMontant - aibMontant)}</b></td><td></td></tr>
+            </>}
           </>}
         </tfoot>
       </table>
@@ -95,7 +100,24 @@ function Lignes({ pref, initiales, prixRequis, champPrix, libellePrix, suggestio
   );
 }
 
-const idFournisseur = (fournisseurs: Fournisseur[], nom: string) => fournisseurs.find((f) => f.nom.toLowerCase() === nom.trim().toLowerCase())?.id ?? "";
+const ficheFournisseur = (fournisseurs: Fournisseur[], nom: string) => fournisseurs.find((f) => f.nom.toLowerCase() === nom.trim().toLowerCase());
+const idFournisseur = (fournisseurs: Fournisseur[], nom: string) => ficheFournisseur(fournisseurs, nom)?.id ?? "";
+
+/** TVA du bon : celle de la fiche du fournisseur (non assujetti = 0 %), sinon le choix fait sur le bon. */
+function TvaBon({ id, fiche, exonere, setExonere, tva }: { id: string; fiche?: Fournisseur; exonere: boolean; setExonere: (v: boolean) => void; tva: number }) {
+  if (fiche?.assujetti_tva === false) {
+    return <label>TVA<input id={id} value="Non assujetti (0 %) selon sa fiche" readOnly /><input type="hidden" name="taux_tva" value="0" /></label>;
+  }
+  return (
+    <label>TVA
+      <select id={id} name="taux_tva" value={exonere ? "0" : "pays"} onChange={(e) => setExonere(e.target.value === "0")}>
+        <option value="pays">Taux du pays ({tva} %)</option><option value="0">Exonérée (0 %)</option>
+      </select>
+    </label>
+  );
+}
+const aibDe = (fiche?: Fournisseur) => Number(fiche?.taux_aib ?? 0) || 0;
+const tvaDe = (fiche: Fournisseur | undefined, exonere: boolean, tva: number) => (fiche?.assujetti_tva === false || exonere ? 0 : tva);
 
 /** Demande d'achat à plusieurs lignes, initiée par le RLA, le chef de projet ou le RT. */
 export function FormDemandeAchat({ projets, fraisGeneraux, fournisseurs, suggestions }: {
@@ -141,6 +163,7 @@ export function FormBonDirect({ projets, fraisGeneraux, fournisseurs, suggestion
   const [fournisseur, setFournisseur] = useState("");
   const [exonere, setExonere] = useState(false);
   const [version, setVersion] = useState(0);
+  const fiche = ficheFournisseur(fournisseurs, fournisseur);
   useEffect(() => { if (etat?.ok) { setFournisseur(""); setExonere(false); setVersion((v) => v + 1); } }, [etat]);
   return (
     <>
@@ -158,13 +181,9 @@ export function FormBonDirect({ projets, fraisGeneraux, fournisseurs, suggestion
         <datalist id="bcd-fournisseurs">{fournisseurs.map((f) => <option key={f.id} value={f.nom} />)}</datalist>
         <label>Objet (facultatif)<input id="bcd-objet" name="objet" placeholder="ex. Achat urgent groupe électrogène" /></label>
         <label>Livraison prévue<input id="bcd-liv" name="livraison_le" type="date" /></label>
-        <label>TVA
-          <select id="bcd-tva" name="taux_tva" value={exonere ? "0" : "pays"} onChange={(e) => setExonere(e.target.value === "0")}>
-            <option value="pays">Taux du pays ({tva} %)</option><option value="0">Exonérée (0 %)</option>
-          </select>
-        </label>
+        <TvaBon id="bcd-tva" fiche={fiche} exonere={exonere} setExonere={setExonere} tva={tva} />
         <Lignes pref="bcd" initiales={[]} prixRequis champPrix="prix_unitaire_ht" libellePrix="Prix unitaire HT"
-          suggestions={suggestions} tiersId={idFournisseur(fournisseurs, fournisseur)} tva={exonere ? 0 : tva} />
+          suggestions={suggestions} tiersId={fiche?.id ?? ""} tva={tvaDe(fiche, exonere, tva)} aib={aibDe(fiche)} />
         <button className="btn pri" type="submit" disabled={enCours}>Soumettre au RAF / DO</button>
         {etat?.erreur && <Retour etat={etat} />}
       </form>
@@ -184,6 +203,7 @@ export function ValiderDemandes({ demandes, moi, fournisseurs, suggestions, tva 
   useEffect(() => { if (etat?.ok) { setChoix([]); setFournisseur(""); setExonere(false); } }, [etat]);
 
   const choisies = demandes.filter((d) => choix.includes(d.id));
+  const fiche = ficheFournisseur(fournisseurs, fournisseur);
   const imputation = choisies[0]?.imputation;
   const basculer = (d: DemandeEnAttente) => {
     const suivant = choix.includes(d.id) ? choix.filter((x) => x !== d.id) : [...choix, d.id];
@@ -234,13 +254,9 @@ export function ValiderDemandes({ demandes, moi, fournisseurs, suggestions, tva 
           <datalist id="bc-fournisseurs">{fournisseurs.map((f) => <option key={f.id} value={f.nom} />)}</datalist>
           <label>Objet (facultatif)<input name="objet" placeholder={choisies.map((d) => d.objet).join(" + ").slice(0, 80)} /></label>
           <label>Livraison prévue<input name="livraison_le" type="date" /></label>
-          <label>TVA
-            <select name="taux_tva" value={exonere ? "0" : "pays"} onChange={(e) => setExonere(e.target.value === "0")}>
-              <option value="pays">Taux du pays ({tva} %)</option><option value="0">Exonérée (0 %)</option>
-            </select>
-          </label>
+          <TvaBon id="bc-tva" fiche={fiche} exonere={exonere} setExonere={setExonere} tva={tva} />
           <Lignes pref="bc" initiales={choisies.flatMap((d) => d.lignes)} prixRequis champPrix="prix_unitaire_ht" libellePrix="Prix unitaire HT"
-            suggestions={suggestions} tiersId={idFournisseur(fournisseurs, fournisseur)} tva={exonere ? 0 : tva} />
+            suggestions={suggestions} tiersId={fiche?.id ?? ""} tva={tvaDe(fiche, exonere, tva)} aib={aibDe(fiche)} />
           <button className="btn pri" type="submit" disabled={enCours}>Valider en bon de commande</button>
           {etat?.erreur && <Retour etat={etat} />}
         </form>

@@ -8,6 +8,12 @@ import { fcfa } from "@/lib/format";
 
 type Etat = { ok?: string; erreur?: string } | null;
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+/** Régime fiscal coché sur la fiche (clients : sans objet, TVA par défaut). */
+function regime(f: FormData) {
+  const r = txt(f, "regime") || "tva";
+  const aib = r === "aib" || r === "tva_aib" ? Number(txt(f, "taux_aib").replace(",", ".")) || 0 : 0;
+  return { assujetti_tva: r === "tva" || r === "tva_aib", taux_aib: Math.min(Math.max(aib, 0), 100) };
+}
 const prix = (f: FormData, k: string) => Number(txt(f, k).replace(/\s/g, "").replace(",", "."));
 
 export async function creerTiers(_: Etat, f: FormData): Promise<Etat> {
@@ -16,6 +22,7 @@ export async function creerTiers(_: Etat, f: FormData): Promise<Etat> {
   const { data, error } = await supabase.from("tiers").insert({
     type: txt(f, "type"), nom: txt(f, "nom"), ifu: txt(f, "ifu") || null, rccm: txt(f, "rccm") || null,
     adresse: txt(f, "adresse") || null, telephone: txt(f, "telephone") || null, email: txt(f, "email") || null, contact: txt(f, "contact") || null,
+    ...(txt(f, "type") === "client" ? {} : regime(f)),
   }).select("id").single();
   if (error) return { erreur: error.code === "23505" ? "Ce nom est déjà enregistré." : error.message };
   await journaliser(`a enregistré ${txt(f, "type") === "client" ? "le client" : txt(f, "type") === "prestataire" ? "le prestataire" : "le fournisseur"} ${txt(f, "nom")}`);
@@ -30,6 +37,7 @@ export async function modifierTiers(_: Etat, f: FormData): Promise<Etat> {
   const { error } = await supabase.from("tiers").update({
     nom: txt(f, "nom"), ifu: txt(f, "ifu") || null, rccm: txt(f, "rccm") || null, adresse: txt(f, "adresse") || null,
     telephone: txt(f, "telephone") || null, email: txt(f, "email") || null, contact: txt(f, "contact") || null, actif: f.get("actif") === "on",
+    ...(f.has("regime") ? regime(f) : {}),
   }).eq("id", id);
   if (error) return { erreur: error.code === "23505" ? "Ce nom est déjà enregistré." : error.message };
   await journaliser(`a modifié la fiche de ${txt(f, "nom")}`);

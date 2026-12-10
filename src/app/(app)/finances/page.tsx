@@ -189,7 +189,7 @@ export default async function Finances({ searchParams }: { searchParams: Promise
     const S = Number(seuil ?? 2000000);
     const liste = data ?? [];
     const [{ data: fous }, { data: fisc }] = await Promise.all([
-      supabase.from("tiers").select("id,nom,type").in("type", ["fournisseur", "prestataire"]).eq("actif", true).order("nom"),
+      supabase.from("tiers").select("*").in("type", ["fournisseur", "prestataire"]).eq("actif", true).order("nom"),
       supabase.from("justificatifs").select("objet_id,valide_jusquau").eq("objet", "tiers").in("type_document", ["Attestation de régularité fiscale", "Quitus fiscal"]).gte("valide_jusquau", auj),
     ]);
     const fiscalOk = new Set((fisc ?? []).map((x) => x.objet_id));

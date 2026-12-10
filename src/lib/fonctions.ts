@@ -78,6 +78,8 @@ export const FONCTIONS: Fonction[] = [
     description: "Demande d'achat pour un projet.", mots: "achat demande da approvisionnement" },
   { id: "bc", titre: "Initier un bon de commande", groupe: "Achats", href: "/achats", type: "action", droits: ["bc.initier"],
     description: "Bon de commande fournisseur, imputé à un projet ou aux frais généraux.", mots: "bc bon commande achat fournisseur" },
+  { id: "bc-pdf", titre: "Télécharger un bon de commande (PDF)", groupe: "Achats", href: "/achats?bons=valides#bons", type: "page", droits: ["da.demander", "bc.initier", "bc.valider", "fin.voir"],
+    description: "Bons de commande validés : bouton PDF pour l'imprimer ou l'envoyer au fournisseur.", mots: "bc bon commande pdf imprimer telecharger envoyer fournisseur valide" },
   { id: "bc-valider", titre: "Valider un bon de commande", groupe: "Achats", href: "/achats", type: "action", droits: ["bc.valider"],
     description: "Valider ou refuser les bons de commande en attente.", mots: "bc bon commande valider approuver" },
 

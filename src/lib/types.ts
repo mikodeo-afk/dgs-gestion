@@ -74,7 +74,15 @@ export type Tache = {
 export type Tiers = {
   id: string; type: "client" | "fournisseur" | "prestataire"; nom: string; ifu: string | null; rccm: string | null;
   adresse: string | null; telephone: string | null; email: string | null; contact: string | null; actif: boolean;
+  /** Régime fiscal du fournisseur : facture la TVA, et AIB retenu en % du HT (0 = non soumis). */
+  assujetti_tva: boolean; taux_aib: number;
 };
 export type LigneBordereau = { id: string; tiers_id: string; code: string | null; designation: string; unite: string; prix_unitaire_ht: number; actif: boolean };
+/** « TVA », « AIB 1 % », « TVA + AIB 1 % » ou « Ni TVA ni AIB » (vide avant installation du régime fiscal). */
+export const regimeFiscal = (t: Pick<Tiers, "assujetti_tva" | "taux_aib">) => {
+  if (t.assujetti_tva === undefined) return "";
+  const aib = Number(t.taux_aib) ? `AIB ${Number(t.taux_aib)} %` : "";
+  return t.assujetti_tva ? (aib ? `TVA + ${aib}` : "TVA") : aib || "Ni TVA ni AIB";
+};
 export const TYPES_TIERS: Record<Tiers["type"], string> = { client: "Client", fournisseur: "Fournisseur", prestataire: "Prestataire" };
 export const VOIT_TIERS = ["tiers.gerer", "fin.voir", "pv.initier", "chantier.creer", "fc.emettre", "ff.enregistrer", "bc.initier", "da.demander", "pf.initier"];
