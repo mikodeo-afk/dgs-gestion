@@ -80,6 +80,9 @@ export const FONCTIONS: Fonction[] = [
     description: "Bon de commande fournisseur, imputé à un projet ou aux frais généraux.", mots: "bc bon commande achat fournisseur" },
   { id: "bc-pdf", titre: "Télécharger un bon de commande (PDF)", groupe: "Achats", href: "/achats?bons=valides#bons", type: "page", droits: ["da.demander", "bc.initier", "bc.valider", "fin.voir"],
     description: "Bons de commande validés : bouton PDF pour l'imprimer ou l'envoyer au fournisseur.", mots: "bc bon commande pdf imprimer telecharger envoyer fournisseur valide" },
+  { id: "docs-pdf", titre: "Télécharger un document en PDF (PV, proforma, bon à payer, dépense)", groupe: "Finances", href: "/pv", type: "page",
+    droits: ["pv.initier", "pf.initier", "pf.valider", "fin.voir", "ff.enregistrer", "dep.demander", "dep.valider"],
+    description: "Chaque document validé a un bouton PDF : télécharger, partager par WhatsApp ou e-mail, imprimer.", mots: "pdf telecharger partager whatsapp mail imprimer pv proforma bon payer depense" },
   { id: "bc-valider", titre: "Valider un bon de commande", groupe: "Achats", href: "/achats", type: "action", droits: ["bc.valider"],
     description: "Valider ou refuser les bons de commande en attente.", mots: "bc bon commande valider approuver" },
 

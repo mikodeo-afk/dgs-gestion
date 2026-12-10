@@ -63,7 +63,10 @@ export default async function FichePv({ params }: { params: Promise<{ id: string
           <h1>PV {p.numero}</h1>
           <p className="sub">{p.objet} · <span className="code">{p.chantier?.code}</span> {p.chantier?.nom} · {p.type === "client" ? "Client" : "Prestataire"} : <b>{p.tiers}</b> · du {dateFr(p.date_pv)}</p>
         </div>
-        <Pastille texte={libelle} ton={p.statut === "Annulé" ? "bad" : p.statut === "Établi" ? "warn" : "ok"} />
+        <div className="statusline">
+          <Pastille texte={libelle} ton={p.statut === "Annulé" ? "bad" : p.statut === "Établi" ? "warn" : "ok"} />
+          {p.statut !== "Annulé" && <Link className="btn pri" href={`/pv/${p.id}/imprimer`}>PDF du PV</Link>}
+        </div>
       </div>
       <div className="kpis">
         <Kpi libelle="Montant HT du PV" valeur={fcfa(p.montant_ht)} unite="FCFA" />

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Visa from "@/components/Visa";
 import { signaturesDe } from "@/lib/signatures";
 import { exigerSession } from "@/lib/session";
@@ -55,7 +56,7 @@ export default async function Depenses() {
                 const decide = d.statut === "Demandée" && d.demandeur_id !== s.profil.id && peutValider(m);
                 return (
                   <tr key={d.id}>
-                    <td>{d.objet}<br /><span className="code">{dateFr(d.date_depense)}</span></td>
+                    <td>{d.objet}<br /><span className="code">{dateFr(d.date_depense)}</span>{(d.statut === "Validée" || d.statut === "Payée") && <> <Link className="btn sm pri" href={`/depenses/${d.id}`}>PDF</Link></>}</td>
                     <td>{d.chantier_id ? <span className="code">{codes.get(d.chantier_id)}</span> : <span className="dom">Frais généraux</span>}</td>
                     <td>{noms.get(d.demandeur_id)}</td>
                     <td className="num">{fcfa(m)}</td>
