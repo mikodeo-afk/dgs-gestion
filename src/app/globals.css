@@ -307,3 +307,26 @@ select.a-renseigner{border-color:var(--warn,#b7791f);background:#fff8e6}
 .visa-date{color:var(--muted)}
 .visa-mini{height:26px;max-width:90px;object-fit:contain;vertical-align:middle;background:#fff;border-radius:3px;margin-left:4px}
 @media print{.voile-signature{display:none!important}}
+/* Recherche d'une fonction : bouton de l'en-tête (Ctrl+K) et fenêtre de résultats */
+.btn-recherche{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:8px;color:#fff;background:#ffffff1a;border:1px solid #ffffff40}
+.btn-recherche:hover{background:#ffffff2e}
+@media (max-width:860px){.btn-recherche span{display:none}.btn-recherche{width:36px;justify-content:center;padding:0}}
+.voile-recherche{position:fixed;inset:0;z-index:900;background:rgba(1,1,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(64px,env(safe-area-inset-top,0px)) 12px 12px}
+.fenetre-recherche{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:100%;max-width:640px;max-height:min(640px,calc(100dvh - 90px));display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:hidden}
+.champ-recherche{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);color:var(--muted)}
+.champ-recherche input{flex:1;min-width:0;border:0;background:transparent;font-size:16px;padding:6px 0;color:var(--fg);outline:none}
+.resultats-recherche{list-style:none;margin:0;padding:6px;overflow:auto;flex:1}
+.resultats-recherche li{border-radius:8px}
+.resultats-recherche li.choisi{background:var(--surface2)}
+.resultats-recherche a,.resultats-recherche li>button{display:flex;flex-direction:column;gap:1px;width:100%;text-align:left;padding:9px 10px;color:inherit;text-decoration:none;background:none;border:0;cursor:pointer;border-radius:8px}
+.resultats-recherche .t{font-weight:600}
+.resultats-recherche .m{color:var(--muted);font-size:13px}
+.resultats-recherche .g{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+.resultats-recherche li.interdit .t{color:var(--muted)}
+.pill-interdit{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--bad-soft);color:var(--bad);font-size:11px;font-weight:600;vertical-align:1px}
+.refus{display:flex;flex-direction:column;gap:3px;margin:0 10px 10px;padding:10px 12px;border-radius:8px;background:var(--bad-soft);color:var(--fg);border-left:3px solid var(--bad);font-size:13px}
+.refus b{color:var(--bad)}
+.vide-recherche{padding:18px 16px;margin:0}
+.pied-recherche{margin:0;padding:7px 12px;border-top:1px solid var(--line);font-size:11.5px}
+@media (max-width:860px){.pied-recherche{display:none}}
+@media print{.voile-recherche,.btn-recherche{display:none!important}}
