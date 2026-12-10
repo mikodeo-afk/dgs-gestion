@@ -44,6 +44,8 @@ export type Pays = { code: string; nom: string; ville: string | null; devise: st
 export type Identite = Pays & {
   raison_sociale: string | null; rccm: string | null; ifu: string | null;
   adresse: string | null; telephone: string | null; email: string | null;
+  /** Image du cachet de la filiale (stockage « cachets »). */
+  cachet_chemin?: string | null;
 };
 
 export type Chantier = {

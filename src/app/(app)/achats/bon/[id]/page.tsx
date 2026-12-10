@@ -6,7 +6,8 @@ import { dateFr, fcfa } from "@/lib/format";
 import type { Identite } from "@/lib/types";
 import TelechargerPdf from "@/components/TelechargerPdf";
 import Visa from "@/components/Visa";
-import { signaturesDe } from "@/lib/signatures";
+import { Cachet } from "@/components/DocumentDgs";
+import { cachetDe, signaturesDe } from "@/lib/signatures";
 
 /** Bon de commande imprimable (ou à enregistrer en PDF) pour l'envoyer au fournisseur. */
 export default async function BonImprimable({ params }: { params: Promise<{ id: string }> }) {
@@ -25,6 +26,7 @@ export default async function BonImprimable({ params }: { params: Promise<{ id: 
     signaturesDe([b.initie_par, b.valide_par]),
   ]);
   const e = (ident ?? {}) as Partial<Identite>;
+  const cachet = await cachetDe(e.cachet_chemin);
   const f = (fou ?? [])[0] as { nom: string; ifu: string | null; rccm: string | null; adresse: string | null; telephone: string | null; email: string | null; contact: string | null } | undefined;
   const nom = new Map((noms ?? []).map((p) => [p.id, p.nom]));
   const lignes = (lg ?? []) as { ordre: number; designation: string; unite: string | null; quantite: number; prix_unitaire_ht: number; montant_ht: number }[];
@@ -95,6 +97,7 @@ export default async function BonImprimable({ params }: { params: Promise<{ id: 
         <div className="visas">
           <Visa titre="Établi par" url={sig(b.initie_par)} nom={nom.get(b.initie_par)} date={dateFr(b.cree_le.slice(0, 10))} />
           {b.valide_par && <Visa titre="Validé par" url={sig(b.valide_par)} nom={nom.get(b.valide_par)} date={b.valide_le ? dateFr(b.valide_le.slice(0, 10)) : null} />}
+          <Cachet url={cachet} e={e} />
         </div>
 
         <div className="pied">

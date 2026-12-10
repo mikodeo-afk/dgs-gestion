@@ -34,6 +34,17 @@ export async function modifierIdentite(_: Etat, f: FormData): Promise<Etat> {
   return { ok: "Identité enregistrée. Elle figure sur les factures." };
 }
 
+/** Cachet de la filiale : l'image vient d'être déposée dans le stockage « cachets ». */
+export async function definirCachet(chemin: string): Promise<{ ok?: string; erreur?: string }> {
+  const s = await exigerDroit("param.gerer");
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("definir_cachet", { p_chemin: chemin });
+  if (error) return { erreur: error.message };
+  await journaliser(`a chargé le cachet de DGS ${s.pays.nom}`);
+  revalidatePath("/", "layout");
+  return { ok: "Cachet enregistré : il figure désormais sur les documents PDF." };
+}
+
 /** Position et rayon du bureau DGS : zone de pointage de ceux qui ne sont affectés à aucun chantier. */
 export async function definirBureau(_: Etat, f: FormData): Promise<Etat> {
   const s = await exigerDroit("param.gerer");

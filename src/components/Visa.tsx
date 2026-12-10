@@ -12,7 +12,7 @@ export default function Visa({ url, nom, titre, date, compact }: {
     <div className="visa">
       {titre && <div className="visa-titre">{titre}</div>}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {url ? <img src={url} alt={`Signature${nom ? ` de ${nom}` : ""}`} /> : <div className="visa-vide">Signature non enregistrée</div>}
+      {url ? <img src={url} crossOrigin="anonymous" alt={`Signature${nom ? ` de ${nom}` : ""}`} /> : <div className="visa-vide">Signature non enregistrée</div>}
       {nom && <div className="visa-nom">{nom}</div>}
       {date && <div className="visa-date">{date}</div>}
     </div>

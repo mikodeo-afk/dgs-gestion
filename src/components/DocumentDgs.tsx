@@ -20,6 +20,17 @@ export function EnTete({ e }: { e: Partial<Identite> }) {
   );
 }
 
+/** Cachet de la filiale, apposé après les signatures. */
+export function Cachet({ url, e }: { url: string | null; e: Partial<Identite> }) {
+  return (
+    <div className="visa">
+      <div className="visa-titre">Cachet {e.raison_sociale ?? "DGS"}</div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url ? <img src={url} crossOrigin="anonymous" alt="Cachet DGS" style={{ height: 100, maxWidth: 180 }} /> : <div className="visa-vide">Cachet non chargé (Paramètres)</div>}
+    </div>
+  );
+}
+
 export function Pied({ e }: { e: Partial<Identite> }) {
   return (
     <div className="pied">

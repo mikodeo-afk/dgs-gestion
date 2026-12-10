@@ -4,8 +4,8 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
 import type { Identite } from "@/lib/types";
 import Visa from "@/components/Visa";
-import { signaturesDe } from "@/lib/signatures";
-import { BarreDocument, EnTete, Pied } from "@/components/DocumentDgs";
+import { cachetDe, signaturesDe } from "@/lib/signatures";
+import { BarreDocument, Cachet, EnTete, Pied } from "@/components/DocumentDgs";
 
 /** PV d'exécution à envoyer au client ou au prestataire (pour signature, ou signé). */
 export default async function PvImprimable({ params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +23,7 @@ export default async function PvImprimable({ params }: { params: Promise<{ id: s
     signaturesDe([p.initie_par]),
   ]);
   const e = (ident ?? {}) as Partial<Identite>;
+  const cachet = await cachetDe(e.cachet_chemin);
   const tiers = t as { nom: string; ifu: string | null; rccm: string | null; adresse: string | null } | null;
   const lignes = (lg ?? []) as { designation: string; unite: string; quantite: number; prix_unitaire_ht: number; montant_ht: number }[];
   const ch = p.chantier as { code: string; nom: string; lieu: string | null } | null;
@@ -60,6 +61,7 @@ export default async function PvImprimable({ params }: { params: Promise<{ id: s
         <p style={{ fontSize: 12.5 }}>Les parties reconnaissent que les quantités ci-dessus ont été exécutées conformément au marché.</p>
         <div className="visas">
           <Visa titre={`Pour ${e.raison_sociale ?? "D General Solutions"}`} url={sig(p.initie_par)} nom={auteur?.nom} date={dateFr(p.date_pv)} />
+          <Cachet url={cachet} e={e} />
           <div className="visa"><div className="visa-titre">{qui} (lu et approuvé, signature et cachet)</div><div className="visa-vide" style={{ height: 70 }}></div><div className="visa-nom">{p.tiers}</div></div>
         </div>
         <Pied e={e} />

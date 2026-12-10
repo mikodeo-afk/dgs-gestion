@@ -4,8 +4,8 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
 import type { Identite } from "@/lib/types";
 import Visa from "@/components/Visa";
-import { signaturesDe } from "@/lib/signatures";
-import { BarreDocument, EnTete, Pied } from "@/components/DocumentDgs";
+import { cachetDe, signaturesDe } from "@/lib/signatures";
+import { BarreDocument, Cachet, EnTete, Pied } from "@/components/DocumentDgs";
 
 /** Bon à payer d'une facture fournisseur validée (ou payée). */
 export default async function BonAPayer({ params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +23,7 @@ export default async function BonAPayer({ params }: { params: Promise<{ id: stri
     signaturesDe([f.saisie_par, f.valideur_id]),
   ]);
   const e = (ident ?? {}) as Partial<Identite>;
+  const cachet = await cachetDe(e.cachet_chemin);
   const tiers = t as { nom: string; ifu: string | null; rccm: string | null; adresse: string | null; telephone: string | null } | null;
   const nom = new Map((noms ?? []).map((p) => [p.id, p.nom]));
   const pret = f.statut === "Validée" || f.statut === "Payée";
@@ -57,6 +58,7 @@ export default async function BonAPayer({ params }: { params: Promise<{ id: stri
         <div className="visas">
           <Visa titre="Facture enregistrée par" url={sig(f.saisie_par)} nom={nom.get(f.saisie_par)} date={dateFr(f.cree_le.slice(0, 10))} />
           {f.valideur_id && <Visa titre="Bon à payer donné par" url={sig(f.valideur_id)} nom={nom.get(f.valideur_id)} date={f.valide_le ? dateFr(f.valide_le.slice(0, 10)) : null} />}
+          <Cachet url={cachet} e={e} />
         </div>
         <Pied e={e} />
       </article>

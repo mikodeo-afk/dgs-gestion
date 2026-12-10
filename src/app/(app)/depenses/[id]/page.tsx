@@ -4,8 +4,8 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
 import type { Identite } from "@/lib/types";
 import Visa from "@/components/Visa";
-import { signaturesDe } from "@/lib/signatures";
-import { BarreDocument, EnTete, Pied } from "@/components/DocumentDgs";
+import { cachetDe, signaturesDe } from "@/lib/signatures";
+import { BarreDocument, Cachet, EnTete, Pied } from "@/components/DocumentDgs";
 
 /** Bon de dépense validé (ou payé), à imprimer ou à partager. Les droits de lecture (RLS) décident de l'accès. */
 export default async function BonDepense({ params }: { params: Promise<{ id: string }> }) {
@@ -20,6 +20,7 @@ export default async function BonDepense({ params }: { params: Promise<{ id: str
     signaturesDe([d.demandeur_id, d.valideur_id, d.payeur_id]),
   ]);
   const e = (ident ?? {}) as Partial<Identite>;
+  const cachet = await cachetDe(e.cachet_chemin);
   const nom = new Map((noms ?? []).map((p) => [p.id, p.nom]));
   const pret = d.statut === "Validée" || d.statut === "Payée";
   const ch = d.chantier as { code: string; nom: string } | null;
@@ -46,6 +47,7 @@ export default async function BonDepense({ params }: { params: Promise<{ id: str
           <Visa titre="Demandée par" url={sig(d.demandeur_id)} nom={nom.get(d.demandeur_id)} date={dateFr(d.cree_le.slice(0, 10))} />
           {d.valideur_id && <Visa titre="Validée par" url={sig(d.valideur_id)} nom={nom.get(d.valideur_id)} date={d.valide_le ? dateFr(d.valide_le.slice(0, 10)) : null} />}
           {d.payeur_id && <Visa titre="Payée par" url={sig(d.payeur_id)} nom={nom.get(d.payeur_id)} date={d.paye_le ? dateFr(d.paye_le.slice(0, 10)) : null} />}
+          <Cachet url={cachet} e={e} />
         </div>
         <Pied e={e} />
       </article>

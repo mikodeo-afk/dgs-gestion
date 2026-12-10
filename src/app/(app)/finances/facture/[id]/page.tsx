@@ -6,7 +6,8 @@ import { dateFr, fcfa } from "@/lib/format";
 import type { Identite } from "@/lib/types";
 import TelechargerPdf from "@/components/TelechargerPdf";
 import Visa from "@/components/Visa";
-import { signaturesDe } from "@/lib/signatures";
+import { Cachet } from "@/components/DocumentDgs";
+import { cachetDe, signaturesDe } from "@/lib/signatures";
 
 export default async function FactureImprimable({ params }: { params: Promise<{ id: string }> }) {
   const s = await exigerSession();
@@ -27,6 +28,7 @@ export default async function FactureImprimable({ params }: { params: Promise<{ 
   const lignes = (lg ?? []) as { designation: string; unite: string; quantite: number; prix_unitaire_ht: number; montant_ht: number }[];
   const client = (cli as { tiers?: { nom: string; ifu: string | null; rccm: string | null; adresse: string | null } | null } | null)?.tiers ?? null;
   const e = (ident ?? {}) as Partial<Identite>;
+  const cachet = await cachetDe(e.cachet_chemin);
   const avoirs = avs ?? [];
   const tva = Number(f.taux_tva), aib = Number(f.taux_aib);
 
@@ -96,6 +98,7 @@ export default async function FactureImprimable({ params }: { params: Promise<{ 
 
         <div className="visas">
           <Visa titre={`Pour ${e.raison_sociale ?? "D General Solutions"}`} url={sig(f.emise_par)} nom={(emetteur as { nom: string } | null)?.nom} date={dateFr(f.date_emission)} />
+          <Cachet url={cachet} e={e} />
         </div>
 
         <div className="pied">

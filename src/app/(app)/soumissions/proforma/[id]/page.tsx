@@ -4,8 +4,8 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
 import type { Identite } from "@/lib/types";
 import Visa from "@/components/Visa";
-import { signaturesDe } from "@/lib/signatures";
-import { BarreDocument, EnTete, Pied } from "@/components/DocumentDgs";
+import { cachetDe, signaturesDe } from "@/lib/signatures";
+import { BarreDocument, Cachet, EnTete, Pied } from "@/components/DocumentDgs";
 
 /** Proforma visée par le DG et le DO, à envoyer au client. */
 export default async function ProformaImprimable({ params }: { params: Promise<{ id: string }> }) {
@@ -18,9 +18,10 @@ export default async function ProformaImprimable({ params }: { params: Promise<{
   const [{ data: ident }, { data: noms }, sig] = await Promise.all([
     supabase.from("pays").select("*").eq("code", f.pays).maybeSingle(),
     supabase.from("profils").select("id,nom").in("id", [f.initie_par, f.visa_dg_par, f.visa_do_par].filter(Boolean)),
-    signaturesDe([f.visa_dg_par, f.visa_do_par]),
+    signaturesDe([f.initie_par, f.visa_dg_par, f.visa_do_par]),
   ]);
   const e = (ident ?? {}) as Partial<Identite>;
+  const cachet = await cachetDe(e.cachet_chemin);
   const nom = new Map((noms ?? []).map((p) => [p.id, p.nom]));
   const visee = ["Validée", "Gagnée", "Perdue"].includes(f.statut);
   const tva = Number(f.taux_tva);
@@ -48,8 +49,10 @@ export default async function ProformaImprimable({ params }: { params: Promise<{
           </tbody>
         </table>
         <div className="visas">
+          <Visa titre="Établie par" url={sig(f.initie_par)} nom={nom.get(f.initie_par)} date={dateFr(f.cree_le.slice(0, 10))} />
           {f.visa_dg_par && <Visa titre="Visa du Directeur général" url={sig(f.visa_dg_par)} nom={nom.get(f.visa_dg_par)} date={f.visa_dg_le ? dateFr(f.visa_dg_le.slice(0, 10)) : null} />}
           {f.visa_do_par && <Visa titre="Visa du Directeur des opérations" url={sig(f.visa_do_par)} nom={nom.get(f.visa_do_par)} date={f.visa_do_le ? dateFr(f.visa_do_le.slice(0, 10)) : null} />}
+          <Cachet url={cachet} e={e} />
         </div>
         <Pied e={e} />
       </article>
