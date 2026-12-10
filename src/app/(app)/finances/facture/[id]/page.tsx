@@ -4,7 +4,7 @@ import { exigerSession } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
 import type { Identite } from "@/lib/types";
-import Imprimer from "./Imprimer";
+import TelechargerPdf from "@/components/TelechargerPdf";
 import Visa from "@/components/Visa";
 import { signaturesDe } from "@/lib/signatures";
 
@@ -37,7 +37,7 @@ export default async function FactureImprimable({ params }: { params: Promise<{ 
           <h1>Facture {f.numero}</h1>
           <p className="sub"><Link href="/finances?onglet=clients">← Retour aux factures clients</Link></p>
         </div>
-        <Imprimer />
+        <TelechargerPdf nomFichier={`Facture ${f.numero}`} />
       </div>
       <article className="facture">
         {f.statut === "Annulée" && <div className="annulee">ANNULÉE</div>}

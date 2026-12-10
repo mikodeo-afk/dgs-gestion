@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { exigerSession } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
@@ -11,8 +12,11 @@ const TON: Record<string, "ok" | "warn" | "bad"> = { Soumise: "warn", Commandée
 
 type LigneLue = { ordre: number; designation: string; unite: string | null; quantite: number; article_id: string | null };
 
-export default async function Achats() {
+const FILTRES = [["tous", "Tous"], ["valides", "Validés"], ["attente", "À valider"], ["rejetes", "Rejetés"], ["miens", "Mes bons"]] as const;
+
+export default async function Achats({ searchParams }: { searchParams: Promise<{ bons?: string }> }) {
   const s = await exigerSession();
+  const filtre = (await searchParams).bons ?? "tous";
   const supabase = await supabaseServeur();
   const demande = s.peut("da.demander");
   const valide = s.peut("bc.valider");
@@ -55,6 +59,10 @@ export default async function Achats() {
   const da = demandes ?? [];
   const bc = bons ?? [];
   const numeroBc = new Map(bc.map((b) => [b.id, b.numero]));
+  // « Mes bons » : ceux que j'ai établis ou validés, et ceux qui regroupent mes demandes.
+  const mesBons = new Set(da.filter((d) => d.demandeur_id === s.profil.id && d.bon_commande_id).map((d) => d.bon_commande_id as string));
+  const bcAffiches = bc.filter((b) => filtre === "valides" ? b.statut === "Validé" : filtre === "attente" ? b.statut === "À valider"
+    : filtre === "rejetes" ? b.statut === "Rejeté" : filtre === "miens" ? (b.initie_par === s.profil.id || b.valide_par === s.profil.id || mesBons.has(b.id) || da.some((d) => d.id === b.demande_id && d.demandeur_id === s.profil.id)) : true);
   const enAttente = da.filter((d) => d.statut === "Soumise");
   const aValider = bc.filter((b) => b.statut === "À valider").length;
   const engage = bc.filter((b) => b.statut === "Validé").reduce((a, b) => a + Number(b.montant_ttc), 0);
@@ -133,17 +141,25 @@ export default async function Achats() {
 
       <div className="kpis"><Kpi libelle="Engagé (bons de commande validés)" valeur={fcfa(engage)} unite="FCFA TTC" /></div>
 
-      <section className="panel">
+      <section className="panel" id="bons">
         <h2>Bons de commande</h2>
+        <p className="note">Une fois validé, ouvrez le bon avec « PDF » pour l&apos;imprimer ou l&apos;enregistrer en PDF et l&apos;envoyer au fournisseur.</p>
+        <div className="tabs" role="tablist">
+          {FILTRES.map(([k, libelle]) => (
+            <Link key={k} href={`/achats?bons=${k}#bons`} role="tab" aria-selected={k === filtre} className="tab">{libelle}</Link>
+          ))}
+        </div>
         <div className="tbl">
           <table>
             <thead><tr><th>Bon</th><th>Imputation</th><th>Fournisseur</th><th className="num">Montant HT</th><th className="num">TVA</th><th className="num">Montant TTC</th><th>Établi par</th><th>Statut</th><th>Bon signé</th><th>Action</th></tr></thead>
             <tbody>
-              {bc.map((b) => {
+              {bcAffiches.map((b) => {
                 const lignes = (lignesParBon.get(b.id) ?? []) as unknown as (LigneLue & { prix_unitaire_ht: number; montant_ht: number })[];
                 return (
                   <tr key={b.id}>
-                    <td><span className="code">{b.numero}</span><br />{b.objet}{b.livraison_le && <><br /><span className="note">Livraison {dateFr(b.livraison_le)}</span></>}
+                    <td><span className="code">{b.numero}</span>{" "}
+                      {b.statut === "Validé" && <Link className="btn sm pri" href={`/achats/bon/${b.id}`} title="Imprimer ou enregistrer en PDF pour le fournisseur">PDF</Link>}
+                      <br />{b.objet}{b.livraison_le && <><br /><span className="note">Livraison {dateFr(b.livraison_le)}</span></>}
                       {lignes.length > 0 && (
                         <details><summary className="note">{lignes.length} ligne(s) d&apos;articles</summary>
                           <table style={{ fontSize: 12.5, marginTop: 4 }}><tbody>{lignes.map((l) => (
@@ -164,7 +180,7 @@ export default async function Achats() {
                   </tr>
                 );
               })}
-              {!bc.length && <tr><td colSpan={10} className="note">Aucun bon de commande.</td></tr>}
+              {!bcAffiches.length && <tr><td colSpan={10} className="note">Aucun bon de commande{filtre !== "tous" ? " dans ce filtre" : ""}.</td></tr>}
             </tbody>
           </table>
         </div>
