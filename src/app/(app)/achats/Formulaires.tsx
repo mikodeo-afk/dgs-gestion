@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { fcfa } from "@/lib/format";
-import { commanderDemandes, creerDemandeAchat, deciderBonCommande, rejeterDemande } from "./actions";
+import { commanderDemandes, creerBonCommande, creerDemandeAchat, deciderBonCommande, rejeterDemande } from "./actions";
 
 type Etat = { ok?: string; erreur?: string } | null;
 function Retour({ etat }: { etat: Etat }) {
@@ -133,6 +133,46 @@ export function FormDemandeAchat({ projets, fraisGeneraux, fournisseurs, suggest
   );
 }
 
+/** Bon de commande direct, sans demande d'achat (RAF ou DO), soumis à la validation de l'autre. */
+export function FormBonDirect({ projets, fraisGeneraux, fournisseurs, suggestions, tva }: {
+  projets: Projet[]; fraisGeneraux: boolean; fournisseurs: Fournisseur[]; suggestions: Suggestion[]; tva: number;
+}) {
+  const [etat, action, enCours] = useActionState(creerBonCommande, null);
+  const [fournisseur, setFournisseur] = useState("");
+  const [exonere, setExonere] = useState(false);
+  const [version, setVersion] = useState(0);
+  useEffect(() => { if (etat?.ok) { setFournisseur(""); setExonere(false); setVersion((v) => v + 1); } }, [etat]);
+  return (
+    <>
+      <form className="inline" action={action} key={version}>
+        <label>Imputation
+          <select id="bcd-imp" name="imputation" required defaultValue="">
+            <option value="" disabled>— Choisir le projet ou les frais généraux —</option>
+            {fraisGeneraux && <option value="FG">Frais généraux (hors projet)</option>}
+            {projets.length > 0 && <optgroup label="Projets">{projets.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nom}</option>)}</optgroup>}
+          </select>
+        </label>
+        <label>Fournisseur
+          <input id="bcd-four" name="fournisseur" required list="bcd-fournisseurs" value={fournisseur} onChange={(e) => setFournisseur(e.target.value)} />
+        </label>
+        <datalist id="bcd-fournisseurs">{fournisseurs.map((f) => <option key={f.id} value={f.nom} />)}</datalist>
+        <label>Objet (facultatif)<input id="bcd-objet" name="objet" placeholder="ex. Achat urgent groupe électrogène" /></label>
+        <label>Livraison prévue<input id="bcd-liv" name="livraison_le" type="date" /></label>
+        <label>TVA
+          <select id="bcd-tva" name="taux_tva" value={exonere ? "0" : "pays"} onChange={(e) => setExonere(e.target.value === "0")}>
+            <option value="pays">Taux du pays ({tva} %)</option><option value="0">Exonérée (0 %)</option>
+          </select>
+        </label>
+        <Lignes pref="bcd" initiales={[]} prixRequis champPrix="prix_unitaire_ht" libellePrix="Prix unitaire HT"
+          suggestions={suggestions} tiersId={idFournisseur(fournisseurs, fournisseur)} tva={exonere ? 0 : tva} />
+        <button className="btn pri" type="submit" disabled={enCours}>Créer le bon (validation par l&apos;autre valideur)</button>
+        {etat?.erreur && <Retour etat={etat} />}
+      </form>
+      {etat?.ok && <p className="succes">{etat.ok}</p>}
+    </>
+  );
+}
+
 /** Le RAF ou le DO coche une ou plusieurs demandes et les valide en un seul bon de commande. */
 export function ValiderDemandes({ demandes, moi, fournisseurs, suggestions, tva }: {
   demandes: DemandeEnAttente[]; moi: string; fournisseurs: Fournisseur[]; suggestions: Suggestion[]; tva: number;
@@ -225,7 +265,7 @@ function RejetDemande({ id, numero }: { id: string; numero: string }) {
   );
 }
 
-/** Bons de commande de l'ancien circuit encore « À valider ». */
+/** Bon de commande « À valider » (créé directement par le RAF ou le DO) : l'autre valideur décide. */
 export function DecisionBon({ id, numero }: { id: string; numero: string }) {
   const [etat, action, enCours] = useActionState(deciderBonCommande, null);
   return (

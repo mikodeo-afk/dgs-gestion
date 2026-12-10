@@ -5,7 +5,7 @@ import { Kpi, Pastille } from "@/components/ui";
 import Justificatifs from "@/components/Justificatifs";
 import { documentsPar } from "@/lib/justificatifs";
 import { tauxDuPays } from "@/lib/parametres";
-import { DecisionBon, FormDemandeAchat, ValiderDemandes, type DemandeEnAttente, type LigneAchat, type Suggestion } from "./Formulaires";
+import { DecisionBon, FormBonDirect, FormDemandeAchat, ValiderDemandes, type DemandeEnAttente, type LigneAchat, type Suggestion } from "./Formulaires";
 
 const TON: Record<string, "ok" | "warn" | "bad"> = { Soumise: "warn", Commandée: "ok", Rejetée: "bad", "À valider": "warn", Validé: "ok", Rejeté: "bad" };
 
@@ -16,7 +16,8 @@ export default async function Achats() {
   const supabase = await supabaseServeur();
   const demande = s.peut("da.demander");
   const valide = s.peut("bc.valider");
-  const saisie = demande || valide;
+  const direct = s.peut("bc.initier");
+  const saisie = demande || valide || direct;
   const vide = Promise.resolve({ data: [] as never[] });
   const [{ data: demandes }, { data: lignesDa }, { data: bons }, { data: lignesBc }, { data: chantiers }, { data: profils }, { data: mes },
          { data: fournisseurs }, { data: articles }, { data: bordereaux }, { tva }] = await Promise.all([
@@ -75,7 +76,7 @@ export default async function Achats() {
       <div className="head">
         <div>
           <h1>Achats</h1>
-          <p className="sub">Le RLA, le chef de projet ou le Responsable technique initie une demande d&apos;achat, avec une ligne par article. Le RAF ou le Directeur des Opérations coche une ou plusieurs demandes et les valide en un seul bon de commande. Personne ne valide sa propre demande.</p>
+          <p className="sub">Le RLA, le chef de projet ou le Responsable technique initie une demande d&apos;achat, avec une ligne par article. Le RAF ou le Directeur des Opérations coche une ou plusieurs demandes et les valide en un seul bon de commande. Pour un achat urgent, le RAF ou le DO peut aussi créer un bon de commande directement : l&apos;autre le valide. Personne ne valide sa propre demande ni son propre bon.</p>
         </div>
         {valide && enAttente.length > 0 && <Pastille texte={`${enAttente.length} demande(s) à valider`} ton="warn" />}
         {valide && aValider > 0 && <Pastille texte={`${aValider} bon(s) à valider`} ton="warn" />}
@@ -94,6 +95,15 @@ export default async function Achats() {
           {aTraiter.length
             ? <ValiderDemandes demandes={aTraiter} moi={s.profil.id} fournisseurs={fournisseurs ?? []} suggestions={suggestions} tva={tva} />
             : <p className="note">Aucune demande d&apos;achat en attente.</p>}
+        </section>
+      )}
+
+      {direct && (
+        <section className="panel">
+          <details>
+            <summary><h2 style={{ display: "inline" }}>Créer un bon de commande directement</h2> <span className="note">achat urgent, sans demande d&apos;achat ; validé par l&apos;autre valideur (RAF ou DO)</span></summary>
+            <FormBonDirect projets={projets} fraisGeneraux={s.global || s.peut("fg.saisir")} fournisseurs={fournisseurs ?? []} suggestions={suggestions} tva={tva} />
+          </details>
         </section>
       )}
 
