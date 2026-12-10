@@ -31,6 +31,23 @@ export async function creerDemandeAchat(_: Etat, f: FormData): Promise<Etat> {
   return { ok: `Demande ${data} soumise au RAF et au DO.` };
 }
 
+/** Bon de commande direct, créé par le DG, le DO, le RAF ou le RT et validé par le RAF ou le DO (pas son créateur). */
+export async function creerBonCommande(_: Etat, f: FormData): Promise<Etat> {
+  await exigerDroit("bc.initier");
+  const lignes = lireLignes(f);
+  if (!lignes) return { erreur: "Ajoutez au moins une ligne d'article." };
+  const supabase = await supabaseServeur();
+  const { data, error } = await supabase.rpc("creer_bon_commande", {
+    p_fournisseur: txt(f, "fournisseur"), p_objet: txt(f, "objet") || null, p_imputation: txt(f, "imputation") || null, p_lignes: lignes,
+    p_taux_tva: txt(f, "taux_tva") === "0" ? 0 : (await tauxDuPays()).tva, p_livraison: txt(f, "livraison_le") || null,
+  });
+  if (error) return { erreur: error.message };
+  const ht = lignes.reduce((a, l) => a + Math.round(Number(l.quantite) * Number(l.prix_unitaire_ht)), 0);
+  await journaliser(`a créé directement le bon de commande ${data} (${fcfa(ht)} FCFA HT, ${txt(f, "fournisseur")})`);
+  revalidatePath("/achats");
+  return { ok: `Bon de commande ${data} créé : il attend la validation du RAF ou du DO.` };
+}
+
 export async function commanderDemandes(_: Etat, f: FormData): Promise<Etat> {
   await exigerDroit("bc.valider");
   const demandes = f.getAll("demandes").map(String).filter(Boolean);
