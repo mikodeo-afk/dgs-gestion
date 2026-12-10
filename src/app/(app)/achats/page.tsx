@@ -76,7 +76,7 @@ export default async function Achats() {
       <div className="head">
         <div>
           <h1>Achats</h1>
-          <p className="sub">Le RLA, le chef de projet ou le Responsable technique initie une demande d&apos;achat, avec une ligne par article. Le RAF ou le Directeur des Opérations coche une ou plusieurs demandes et les valide en un seul bon de commande. Pour un achat urgent, le RAF ou le DO peut aussi créer un bon de commande directement : l&apos;autre le valide. Personne ne valide sa propre demande ni son propre bon.</p>
+          <p className="sub">Le RLA, le chef de projet ou le Responsable technique initie une demande d&apos;achat, avec une ligne par article. Le RAF ou le Directeur des Opérations coche une ou plusieurs demandes et les valide en un seul bon de commande. Le DG, le DO, le RAF ou le RT peut aussi créer un bon de commande directement : le RAF ou le DO le valide. Personne ne valide sa propre demande ni son propre bon.</p>
         </div>
         {valide && enAttente.length > 0 && <Pastille texte={`${enAttente.length} demande(s) à valider`} ton="warn" />}
         {valide && aValider > 0 && <Pastille texte={`${aValider} bon(s) à valider`} ton="warn" />}
@@ -101,7 +101,7 @@ export default async function Achats() {
       {direct && (
         <section className="panel">
           <details>
-            <summary><h2 style={{ display: "inline" }}>Créer un bon de commande directement</h2> <span className="note">achat urgent, sans demande d&apos;achat ; validé par l&apos;autre valideur (RAF ou DO)</span></summary>
+            <summary><h2 style={{ display: "inline" }}>Créer un bon de commande directement</h2> <span className="note">sans demande d&apos;achat ; validé ensuite par le RAF ou le DO (pas par vous)</span></summary>
             <FormBonDirect projets={projets} fraisGeneraux={s.global || s.peut("fg.saisir")} fournisseurs={fournisseurs ?? []} suggestions={suggestions} tva={tva} />
           </details>
         </section>

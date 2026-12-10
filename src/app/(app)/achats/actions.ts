@@ -31,7 +31,7 @@ export async function creerDemandeAchat(_: Etat, f: FormData): Promise<Etat> {
   return { ok: `Demande ${data} soumise au RAF et au DO.` };
 }
 
-/** Bon de commande direct (achat urgent), créé par le RAF ou le DO et validé par l'autre. */
+/** Bon de commande direct, créé par le DG, le DO, le RAF ou le RT et validé par le RAF ou le DO (pas son créateur). */
 export async function creerBonCommande(_: Etat, f: FormData): Promise<Etat> {
   await exigerDroit("bc.initier");
   const lignes = lireLignes(f);
@@ -45,7 +45,7 @@ export async function creerBonCommande(_: Etat, f: FormData): Promise<Etat> {
   const ht = lignes.reduce((a, l) => a + Math.round(Number(l.quantite) * Number(l.prix_unitaire_ht)), 0);
   await journaliser(`a créé directement le bon de commande ${data} (${fcfa(ht)} FCFA HT, ${txt(f, "fournisseur")})`);
   revalidatePath("/achats");
-  return { ok: `Bon de commande ${data} créé : il attend la validation de l'autre valideur (RAF ou DO).` };
+  return { ok: `Bon de commande ${data} créé : il attend la validation du RAF ou du DO.` };
 }
 
 export async function commanderDemandes(_: Etat, f: FormData): Promise<Etat> {

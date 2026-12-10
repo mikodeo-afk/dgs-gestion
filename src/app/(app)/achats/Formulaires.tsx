@@ -133,7 +133,7 @@ export function FormDemandeAchat({ projets, fraisGeneraux, fournisseurs, suggest
   );
 }
 
-/** Bon de commande direct, sans demande d'achat (RAF ou DO), soumis à la validation de l'autre. */
+/** Bon de commande direct, sans demande d'achat (DG, DO, RAF, RT), soumis à la validation du RAF ou du DO. */
 export function FormBonDirect({ projets, fraisGeneraux, fournisseurs, suggestions, tva }: {
   projets: Projet[]; fraisGeneraux: boolean; fournisseurs: Fournisseur[]; suggestions: Suggestion[]; tva: number;
 }) {
@@ -165,7 +165,7 @@ export function FormBonDirect({ projets, fraisGeneraux, fournisseurs, suggestion
         </label>
         <Lignes pref="bcd" initiales={[]} prixRequis champPrix="prix_unitaire_ht" libellePrix="Prix unitaire HT"
           suggestions={suggestions} tiersId={idFournisseur(fournisseurs, fournisseur)} tva={exonere ? 0 : tva} />
-        <button className="btn pri" type="submit" disabled={enCours}>Créer le bon (validation par l&apos;autre valideur)</button>
+        <button className="btn pri" type="submit" disabled={enCours}>Soumettre au RAF / DO</button>
         {etat?.erreur && <Retour etat={etat} />}
       </form>
       {etat?.ok && <p className="succes">{etat.ok}</p>}
@@ -265,7 +265,7 @@ function RejetDemande({ id, numero }: { id: string; numero: string }) {
   );
 }
 
-/** Bon de commande « À valider » (créé directement par le RAF ou le DO) : l'autre valideur décide. */
+/** Bon de commande « À valider » (créé directement par le DG, le DO, le RAF ou le RT) : le RAF ou le DO décide, jamais son créateur. */
 export function DecisionBon({ id, numero }: { id: string; numero: string }) {
   const [etat, action, enCours] = useActionState(deciderBonCommande, null);
   return (
