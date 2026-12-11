@@ -23,3 +23,11 @@ export async function signaturesDe(ids: (string | null | undefined)[]) {
   }
   return (id: string | null | undefined) => (id ? m.get(id) ?? null : null);
 }
+
+/** Lien temporaire vers l'image du cachet de la filiale (null s'il n'est pas chargé). */
+export async function cachetDe(chemin: string | null | undefined) {
+  if (!chemin) return null;
+  const supabase = await supabaseServeur();
+  const { data } = await supabase.storage.from("cachets").createSignedUrl(chemin, 3600);
+  return data?.signedUrl ?? null;
+}

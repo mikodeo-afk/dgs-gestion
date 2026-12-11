@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Visa from "@/components/Visa";
 import { signaturesDe } from "@/lib/signatures";
 import { redirect } from "next/navigation";
@@ -55,7 +56,7 @@ export default async function Soumissions() {
             <tbody>
               {liste.map((f) => (
                 <tr key={f.id}>
-                  <td><span className="code">{f.numero}</span> <span className="dom">{f.domaine}</span><br />{f.objet}<br /><span className="note">par {noms.get(f.initie_par)}</span></td>
+                  <td><span className="code">{f.numero}</span> <span className="dom">{f.domaine}</span>{["Validée", "Gagnée", "Perdue"].includes(f.statut) && <> <Link className="btn sm pri" href={`/soumissions/proforma/${f.id}`}>PDF</Link></>}<br />{f.objet}<br /><span className="note">par {noms.get(f.initie_par)}</span></td>
                   <td>{f.client}</td>
                   <td className="num">{f.date_limite ? dateFr(f.date_limite) : "—"}</td>
                   <td className="num">{fcfa(f.montant_ht)}</td>

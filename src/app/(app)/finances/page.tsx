@@ -221,7 +221,7 @@ export default async function Finances({ searchParams }: { searchParams: Promise
                   const decide = f.statut === "Reçue" && f.saisie_par !== s.profil.id && peutValider(m);
                   return (
                     <tr key={f.id} className={f.statut === "Annulée" ? "annule" : undefined}>
-                      <td>{f.tiers_id ? <Link href={`/tiers/${f.tiers_id}`}>{f.fournisseur}</Link> : f.fournisseur}<br /><span className="code">{f.numero}</span>
+                      <td>{f.tiers_id ? <Link href={`/tiers/${f.tiers_id}`}>{f.fournisseur}</Link> : f.fournisseur}<br /><span className="code">{f.numero}</span>{(f.statut === "Validée" || f.statut === "Payée") && <> <Link className="btn sm pri" href={`/finances/bon-a-payer/${f.id}`} title="Bon à payer en PDF">PDF</Link></>}
                         {(f.statut === "Reçue" || f.statut === "Validée") && (!f.tiers_id ? <><br /><span className="neg">Fournisseur non enregistré</span></>
                           : !fiscalOk.has(f.tiers_id) ? <><br /><span className="neg">Attestation fiscale manquante ou expirée</span></> : null)}{f.statut === "Annulée" && <><br /><span className="note">Annulée le {dateFr(f.annulee_le)} : {f.motif_annulation}</span></>}</td>
                       <td>{f.objet}{(f.pv?.numero || f.bc?.numero) && <><br /><span className="note">{[f.pv?.numero && `PV ${f.pv.numero}`, f.bc?.numero && `BC ${f.bc.numero}`].filter(Boolean).join(" · ")}</span></>}</td>

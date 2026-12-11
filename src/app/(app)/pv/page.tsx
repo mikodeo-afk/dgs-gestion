@@ -51,7 +51,7 @@ export default async function PvExecution() {
                   <td className="num">{fcfa(p.montant_ht)}</td>
                   <td>{noms.get(p.initie_par)}</td>
                   <td><Pastille texte={p.statut === "Établi" ? "En attente de signature" : p.statut === "Signé" ? "Signé, à facturer" : p.statut} ton={TON[p.statut]} />{p.signe_le && <><br /><span className="note">signé le {dateFr(p.signe_le)}</span></>}{signes.has(p.id) && <><br /><span className="note">📎 document signé</span></>}</td>
-                  <td style={{ whiteSpace: "nowrap" }}><Link className="btn sm" href={`/pv/${p.id}`}>{p.statut === "Établi" && s.peut("pv.initier") && perim.has(p.chantier_id) ? "Saisir et signer" : "Ouvrir"}</Link></td>
+                  <td style={{ whiteSpace: "nowrap" }}><Link className="btn sm" href={`/pv/${p.id}`}>{p.statut === "Établi" && s.peut("pv.initier") && perim.has(p.chantier_id) ? "Saisir et signer" : "Ouvrir"}</Link> {p.statut !== "Annulé" && <Link className="btn sm pri" href={`/pv/${p.id}/imprimer`}>PDF</Link>}</td>
                 </tr>
               ))}
               {!liste.length && <tr><td colSpan={9} className="note">Aucun PV d&apos;exécution.</td></tr>}

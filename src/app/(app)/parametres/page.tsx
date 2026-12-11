@@ -4,6 +4,8 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
 import FormParametre from "./FormParametre";
 import FormIdentite from "./FormIdentite";
+import FormCachet from "./FormCachet";
+import { cachetDe } from "@/lib/signatures";
 import FormBureau from "./FormBureau";
 import type { Identite } from "@/lib/types";
 
@@ -31,6 +33,7 @@ export default async function Parametres() {
     supabase.from("pays").select("*").eq("code", s.pays.code).maybeSingle(),
   ]);
   const noms = new Map((profils ?? []).map((p) => [p.id, p.nom]));
+  const cachet = await cachetDe((ident as Identite | null)?.cachet_chemin);
   const liste = (data ?? []).sort((a, b) => (ORDRE.indexOf(a.cle) + 99) % 99 - (ORDRE.indexOf(b.cle) + 99) % 99);
 
   return (
@@ -45,6 +48,11 @@ export default async function Parametres() {
         <h2>Identité légale de DGS {s.pays.nom}</h2>
         <p className="note">Ces mentions figurent en en-tête de chaque facture de {s.pays.nom}.</p>
         {ident && <FormIdentite id={ident as Identite} />}
+      </section>
+      <section className="panel">
+        <h2>Cachet de DGS {s.pays.nom}</h2>
+        <p className="note">Apposé sur chaque document PDF (bons de commande, factures, PV, proformas, bons à payer, bons de dépense), après les signatures de celui qui a initié et de celui qui a validé. Le fond blanc de la photo est retiré automatiquement.</p>
+        <FormCachet pays={s.pays.code} actuel={cachet} />
       </section>
       <section className="panel">
         <h2>Bureau DGS {s.pays.nom} · zone de pointage</h2>
